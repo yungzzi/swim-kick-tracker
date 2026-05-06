@@ -158,13 +158,13 @@ def clear_all_data(data):
     
     confirm2 = input("二次确认：是否永久删除所有数据？(y/n)：").strip().lower()
     if confirm2 == "y":
-        # 重置数据
+        # 彻底重置为初始状态（修复点）
         data["total_distance"] = 0
         data["first_run"] = True
         data["logs"] = []
         save_data(data)
         clear_txt_log()
-        print("\n🗑️  所有数据已清空！程序将重置为首次使用状态")
+        print("\n🗑️  所有数据已清空！请重启程序，即可回到首次使用设置界面~")
     else:
         print("❌ 已取消清空操作")
 
