@@ -308,6 +308,34 @@
     });
   }
 
+  /* ---------- 纯函数：导入 / 导出 ---------- */
+  function parseImportText(text) {
+    var obj;
+    try {
+      obj = JSON.parse(text);
+    } catch (e) {
+      throw new Error('JSON 解析失败：' + e.message);
+    }
+    var records = fromAppExport(obj) || fromLegacyCLI(obj);
+    if (!records) throw new Error('未能识别记录：需要本 App 导出格式或旧版 swim_data.json 格式');
+    return records;
+  }
+
+  function buildExportObject(data) {
+    return {
+      app: 'swim_kick_counter',
+      version: DATA_VERSION,
+      exportedAt: nowDateTimeString(),
+      records: clone(data.records)
+    };
+  }
+
+  function replaceAll(data, records, desc) {
+    var d = pushUndo(data, desc || '导入数据');
+    d.records = normalizeRecords(records);
+    return d;
+  }
+
   /* ---------- DOM 层 ---------- */
   var els = null;
   var state = {
@@ -701,6 +729,52 @@
     });
   }
 
+  function onExport() {
+    try {
+      var obj = buildExportObject(state.data);
+      var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var now = new Date();
+      var stamp = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+      a.href = url;
+      a.download = 'swim-data-backup-' + stamp + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      toast('⬇ 已导出 ' + state.data.records.length + ' 条记录');
+    } catch (e) {
+      toast('导出失败：' + e.message);
+    }
+  }
+
+  function onImportFile(e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = ''; // 允许重复选择同一文件
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var records;
+      try {
+        records = parseImportText(String(reader.result));
+      } catch (err) {
+        toast('❌ 导入失败：' + err.message);
+        return;
+      }
+      askConfirm('导入数据',
+        '将导入 ' + records.length + ' 条记录，并整体替换当前 ' + state.data.records.length + ' 条（可用"撤销"恢复）。确定继续？',
+        '导入', function () {
+          state.data = replaceAll(state.data, records, '导入数据');
+          saveData();
+          render();
+          toast('✅ 已导入 ' + records.length + ' 条记录');
+        });
+    };
+    reader.onerror = function () { toast('❌ 读取文件失败'); };
+    reader.readAsText(file);
+  }
+
   function init() {
     els = {
       toast: $('toast'),
@@ -717,7 +791,9 @@
       confirmMsg: $('confirmMsg'),
       confirmCancel: $('confirmCancel'),
       confirmOk: $('confirmOk'),
-      importFile: $('importFile')
+      importFile: $('importFile'),
+      exportBtn: $('exportBtn'),
+      importBtn: $('importBtn')
     };
     state.data = loadData();
 
@@ -733,6 +809,9 @@
     });
     $('recordsList').addEventListener('click', onRecordsAction);
     $('clearBtn').addEventListener('click', onClear);
+    els.exportBtn.addEventListener('click', onExport);
+    els.importBtn.addEventListener('click', function () { els.importFile.click(); });
+    els.importFile.addEventListener('change', onImportFile);
 
     var navs = document.querySelectorAll('.nav-btn');
     for (var i = 0; i < navs.length; i++) {
@@ -787,6 +866,9 @@
     weeklySummary: weeklySummary,
     currentTotals: currentTotals,
     cumulativeSeries: cumulativeSeries,
+    parseImportText: parseImportText,
+    buildExportObject: buildExportObject,
+    replaceAll: replaceAll,
     normalizeRecord: normalizeRecord,
     normalizeRecords: normalizeRecords,
     fromLegacyCLI: fromLegacyCLI,
