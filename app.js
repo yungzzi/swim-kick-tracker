@@ -21,6 +21,7 @@
 
   var STORAGE_KEY = 'swim_counter_v1';
   var DATA_VERSION = 1;
+  var MAX_UNDO = 50;
 
   /* ---------- 纯函数：格式化 / 解析 ---------- */
   function pad2(n) { return String(n).padStart(2, '0'); }
@@ -128,6 +129,58 @@
     });
   }
 
+  /* ---------- 纯函数：数据变更（均先压撤销快照，返回新数据对象） ---------- */
+  function pushUndo(data, desc) {
+    var d = clone(data);
+    d.undoStack = (data.undoStack || []).slice();
+    d.undoStack.push({ desc: desc, records: clone(data.records) });
+    if (d.undoStack.length > MAX_UNDO) {
+      d.undoStack = d.undoStack.slice(d.undoStack.length - MAX_UNDO);
+    }
+    return d;
+  }
+
+  function addRecord(data, input) {
+    var d = pushUndo(data, '新增记录');
+    d.records = d.records.slice();
+    d.records.push(normalizeRecord(input));
+    return d;
+  }
+
+  function editRecord(data, id, input) {
+    var d = pushUndo(data, '编辑记录');
+    var idx = d.records.findIndex(function (r) { return r.id === id; });
+    if (idx < 0) throw new Error('记录不存在');
+    var rec = normalizeRecord(input);
+    rec.id = String(id);
+    if (d.records[idx].note) rec.note = d.records[idx].note;
+    d.records = d.records.slice();
+    d.records[idx] = rec;
+    return d;
+  }
+
+  function deleteRecord(data, id) {
+    var d = pushUndo(data, '删除记录');
+    d.records = d.records.filter(function (r) { return r.id !== id; });
+    return d;
+  }
+
+  function clearAll(data) {
+    var d = pushUndo(data, '清空所有数据');
+    d.records = [];
+    return d;
+  }
+
+  function performUndo(data) {
+    var stack = (data.undoStack || []).slice();
+    if (!stack.length) return { data: clone(data), undone: false, desc: '' };
+    var snap = stack.pop();
+    var d = clone(data);
+    d.records = clone(snap.records);
+    d.undoStack = stack;
+    return { data: d, undone: true, desc: snap.desc };
+  }
+
   /* ---------- DOM 层 ---------- */
   var els = null;
   var state = { data: emptyData(), storageOk: true, tab: 'records', editingId: null, toastTimer: null };
@@ -219,6 +272,10 @@
               (r.note ? '<span class="record-note">' + esc(r.note) + '</span>' : '') +
             '</div>' +
           '</div>' +
+          '<div class="row-actions">' +
+            '<button data-act="edit" title="编辑" aria-label="编辑">✏️</button>' +
+            '<button data-act="del" class="del" title="删除" aria-label="删除">🗑</button>' +
+          '</div>' +
         '</div>';
     });
     container.innerHTML = html;
@@ -233,6 +290,7 @@
   }
 
   function render() {
+    els.undoBtn.hidden = !(state.data.undoStack && state.data.undoStack.length);
     updateSummary();
     renderRecords();
   }
@@ -261,6 +319,17 @@
     setTimeout(function () { $('inpDistance').focus(); }, 60);
   }
 
+  function openEditModal(id) {
+    var rec = state.data.records.find(function (r) { return r.id === id; });
+    if (!rec) return;
+    state.editingId = id;
+    $('formTitle').textContent = '编辑打腿记录';
+    $('inpDistance').value = String(rec.distance);
+    $('inpDatetime').value = rec.datetime.slice(0, 16);
+    $('formModal').classList.remove('hidden');
+    setTimeout(function () { $('inpDistance').focus(); }, 60);
+  }
+
   function closeFormModal() { $('formModal').classList.add('hidden'); }
 
   function submitForm() {
@@ -271,15 +340,76 @@
     var d = parseDateTime(dtVal);
     if (!d) { toast('请选择有效的日期时间'); return; }
     try {
-      var rec = normalizeRecord({ distance: dist, datetime: formatDateTimeLocal(d) });
-      state.data.records.push(rec);
+      var input = { distance: dist, datetime: formatDateTimeLocal(d) };
+      if (state.editingId) {
+        var orig = state.data.records.find(function (r) { return r.id === state.editingId; });
+        // 只改了距离、未改时间时保留原秒数
+        if (orig && orig.datetime.slice(0, 16) === input.datetime.slice(0, 16)) {
+          input.datetime = orig.datetime;
+        }
+        state.data = editRecord(state.data, state.editingId, input);
+      } else {
+        state.data = addRecord(state.data, input);
+      }
       saveData();
       render();
       closeFormModal();
-      toast('✅ 已录入 ' + formatDistance(rec.distance) + ' 米');
+      toast(state.editingId ? '✅ 已保存修改' : '✅ 已录入 ' + formatDistance(dist) + ' 米');
+      state.editingId = null;
     } catch (e) {
       toast('保存失败：' + e.message);
     }
+  }
+
+  function askConfirm(title, msg, okLabel, cb) {
+    $('confirmTitle').textContent = title;
+    $('confirmMsg').textContent = msg;
+    $('confirmOk').textContent = okLabel || '确认';
+    state.confirmCb = cb;
+    $('confirmModal').classList.remove('hidden');
+  }
+
+  function closeConfirm() {
+    $('confirmModal').classList.add('hidden');
+    state.confirmCb = null;
+  }
+
+  function onRecordsAction(e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var row = btn.closest('.record-row');
+    if (!row) return;
+    var id = row.getAttribute('data-id');
+    if (btn.getAttribute('data-act') === 'edit') {
+      openEditModal(id);
+    } else if (btn.getAttribute('data-act') === 'del') {
+      askConfirm('删除记录', '确定删除这条打腿记录吗？（可用"撤销"恢复）', '删除', function () {
+        state.data = deleteRecord(state.data, id);
+        saveData();
+        render();
+        toast('🗑 已删除记录');
+      });
+    }
+  }
+
+  function onUndo() {
+    var res = performUndo(state.data);
+    if (!res.undone) { toast('暂无可以撤销的操作'); return; }
+    state.data = res.data;
+    saveData();
+    render();
+    toast('↶ 已撤销：' + res.desc);
+  }
+
+  function onClear() {
+    askConfirm('清空所有数据', '此操作将删除全部记录，确定继续吗？', '继续', function () {
+      askConfirm('再次确认', '真的要清空所有数据吗？（仍可用"撤销"恢复）', '确认清空', function () {
+        state.data = clearAll(state.data);
+        saveData();
+        render();
+        toast('🗑 所有数据已清空');
+      });
+    });
   }
 
   function init() {
@@ -305,6 +435,15 @@
     els.fabAdd.addEventListener('click', openAddModal);
     els.formCancel.addEventListener('click', closeFormModal);
     els.formSave.addEventListener('click', submitForm);
+    els.undoBtn.addEventListener('click', onUndo);
+    els.confirmCancel.addEventListener('click', closeConfirm);
+    els.confirmOk.addEventListener('click', function () {
+      var cb = state.confirmCb;
+      closeConfirm();
+      if (cb) cb();
+    });
+    $('recordsList').addEventListener('click', onRecordsAction);
+    $('clearBtn').addEventListener('click', onClear);
 
     var navs = document.querySelectorAll('.nav-btn');
     for (var i = 0; i < navs.length; i++) {
@@ -328,6 +467,12 @@
     esc: esc,
     emptyData: emptyData,
     clone: clone,
+    pushUndo: pushUndo,
+    addRecord: addRecord,
+    editRecord: editRecord,
+    deleteRecord: deleteRecord,
+    clearAll: clearAll,
+    performUndo: performUndo,
     normalizeRecord: normalizeRecord,
     normalizeRecords: normalizeRecords,
     fromLegacyCLI: fromLegacyCLI,
