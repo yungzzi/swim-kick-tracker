@@ -235,11 +235,59 @@ async function main() {
   ok(await statTotal(page) === '6450.00' && (await statCount(page)) === '14', '刷新后数据持久化（localStorage）');
   ok((await page.$$eval('.record-row', function (els) { return els.length; })) === 14, '刷新后记录列表仍为 14 行');
 
-  await browser.close();
-  console.log('\n冒烟测试全部通过：' + passed + ' 项断言');
+  await page.click('.nav-btn[data-tab="data"]');
+  await page.click('#seedImportBtn');
+  await page.waitForTimeout(120);
+  await page.click('#confirmOk');
+  await page.waitForTimeout(120);
+  ok(await statTotal(page) === '6450.00' && (await statCount(page)) === '14', '重新导入初始数据（seed）按钮可用');
+
+  return browser;
 }
 
-main().catch(function (err) {
+/* 单文件（手机版）场景：把手机版/index.html 单独拷到一个空目录，不带任何同目录文件，
+ * 模拟手机"只打开一个 HTML 文件"的受限环境。 */
+async function runSingleFile(browser, phoneFile) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'swim-phone-'));
+  const copy = path.join(tmp, 'index.html');
+  fs.copyFileSync(phoneFile, copy);
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', function (err) { throw new Error('单文件页面 JS 错误：' + err.message); });
+  console.log('\n单文件（手机版）场景：' + path.basename(phoneFile) + '（无同目录文件）');
+  await page.goto(pathToFileURL(copy).href);
+  await page.waitForTimeout(400);
+  ok(await statTotal(page) === '6450.00', '单文件：打开即有历史数据 6450.00（无需同目录文件）');
+  ok(await statCount(page) === '14', '单文件：总次数 14');
+  ok((await page.$eval('#statMonth', function (el) { return el.textContent; })) === '0.00', '单文件：本月卡片已计算（非占位符 —）');
+  ok((await page.$$eval('.record-row', function (els) { return els.length; })) === 14, '单文件：记录列表 14 行');
+  await page.click('#fabAdd');
+  await page.fill('#inpDistance', '100');
+  await page.click('#formSave');
+  await page.waitForTimeout(120);
+  ok(await statTotal(page) === '6550.00', '单文件：新增按钮可用（累计 6550.00）');
+  await page.click('#undoBtn');
+  await page.waitForTimeout(100);
+  ok(await statTotal(page) === '6450.00', '单文件：撤销按钮可用');
+  await ctx.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+main().then(async function (browser) {
+  const phoneFile = process.argv[2];
+  if (phoneFile && fs.existsSync(phoneFile)) {
+    await runSingleFile(browser, phoneFile);
+  } else if (phoneFile) {
+    throw new Error('找不到单文件：' + phoneFile);
+  }
+  await browser.close();
+  console.log('\n全部场景通过，共 ' + passed + ' 项断言');
+}).catch(function (err) {
   console.error('\n冒烟测试失败：' + err.message);
   process.exit(1);
 });
