@@ -203,9 +203,9 @@ details code{background:#e9eef8; padding:1px 5px; border-radius:5px; font-size:1
       <h2>使用说明</h2>
       <details>
         <summary>📱 手机上怎么打开</summary>
-        <p>方式一（推荐，同一 Wi-Fi）：电脑上在项目目录运行 <code>python -m http.server 8000 --bind 0.0.0.0</code>，手机浏览器访问 <code>http://电脑IP:8000</code>（电脑上运行 ipconfig 查看 IPv4 地址）。</p>
-        <p>方式二（离线，最简单）：把 <code>手机版/index.html</code> 这一个文件（已包含全部历史数据）拷到手机，用浏览器打开即可（Android 从文件管理器选择浏览器打开；iOS 可用"文件"App 或第三方浏览器）。</p>
-        <p>打不开/没反应排查：如果页面能打开但按钮点不动、也没有数据，说明打开方式不支持网页脚本（例如某些文件管理器预览、微信内打开）。请改用手机自带浏览器或 Chrome 打开「手机版/index.html」；实在不行用方式一。</p>
+        <p>方式一（最稳妥）：在项目目录双击 <code>启动手机版服务.bat</code>，黑色窗口会显示手机访问地址；手机连同一个 Wi-Fi，用浏览器打开那个地址即可。</p>
+        <p>方式二（离线，单文件）：把 <code>手机版/index.html</code> 这一个文件（已包含全部历史数据）拷到手机，用<b>手机自带浏览器或 Chrome</b> 打开（不要用文件管理器的"预览"或微信里直接打开）。</p>
+        <p>排查：页面能打开但按钮点不动、没有数据，说明打开方式不支持网页脚本。请改用真实浏览器（Chrome/自带浏览器）打开，或使用方式一；打开成功应立即显示"累计 6450.00 米 · 14 次"。</p>
         <p>添加到主屏幕：Android Chrome 菜单 → 添加到主屏幕 / 安装应用；iPhone Safari 分享 → 添加到主屏幕。</p>
       </details>
       <details>
