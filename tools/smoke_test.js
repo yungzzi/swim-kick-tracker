@@ -70,6 +70,7 @@ async function main() {
     deviceScaleFactor: 2,
     acceptDownloads: true
   });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const page = await context.newPage();
   page.on('pageerror', function (err) { throw new Error('页面 JS 错误：' + err.message); });
 
@@ -212,6 +213,13 @@ async function main() {
   const exportObj = JSON.parse(fs.readFileSync(dlPath, 'utf8'));
   ok(exportObj.records.length === 14 && exportObj.app === 'swim_kick_counter', '导出文件含 14 条记录（App 格式）');
   ok(await page.$eval('#remindBanner', function (el) { return el.classList.contains('hidden'); }), '导出后提醒条隐藏');
+  const clipName = await page.evaluate(function () {
+    return navigator.clipboard.readText().then(function (t) { return t; }, function () { return ''; });
+  });
+  const dNow = new Date();
+  const expectedName = 'swim-data-backup-' + dNow.getFullYear() + '-' +
+    String(dNow.getMonth() + 1).padStart(2, '0') + '-' + String(dNow.getDate()).padStart(2, '0') + '.json';
+  ok(clipName === expectedName, '导出后文件名已自动复制到剪贴板（' + expectedName + '）', 'clip=' + clipName);
   await page.click('#copyBackupBtn');
   await page.waitForTimeout(150);
 
