@@ -115,4 +115,21 @@ t('编辑后统计自动重算，撤销后恢复', function () {
   assert.strictEqual(A.totalDistance(undone.data.records), 6450);
 });
 
+t('导出 → 导入往返一致', function () {
+  const d = { version: 1, records: A.clone(records), undoStack: [] };
+  const exp = A.buildExportObject(d);
+  const imp = A.parseImportText(JSON.stringify(exp));
+  assert.strictEqual(imp.length, 14);
+  assert.strictEqual(A.totalDistance(imp), 6450);
+  assert.strictEqual(imp[0].id, records[0].id);
+});
+
+t('旧 CLI 格式可直接导入；非法内容明确报错', function () {
+  const raw = fs.readFileSync(path.join(__dirname, '..', 'backup', 'swim_data.json'), 'utf8');
+  const imp = A.parseImportText(raw);
+  assert.strictEqual(imp.length, 14);
+  assert.throws(function () { A.parseImportText('{bad json'); }, /JSON 解析失败/);
+  assert.throws(function () { A.parseImportText(JSON.stringify({ foo: 1 })); }, /未能识别/);
+});
+
 console.log('\n全部通过：' + passed + ' 项断言');
