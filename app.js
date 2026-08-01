@@ -181,9 +181,139 @@
     return { data: d, undone: true, desc: snap.desc };
   }
 
+  /* ---------- 纯函数：分组与统计（周以周一为一周开始） ---------- */
+  function isoWeekOf(date) {
+    var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    var day = (d.getDay() + 6) % 7; // 周一=0
+    d.setDate(d.getDate() - day);   // 本周周一
+    var thursday = new Date(d);
+    thursday.setDate(thursday.getDate() + 3);
+    var year = thursday.getFullYear(); // ISO 周年
+    var firstThursday = new Date(year, 0, 4);
+    var firstMonday = new Date(firstThursday.getFullYear(), firstThursday.getMonth(),
+      firstThursday.getDate() - ((firstThursday.getDay() + 6) % 7));
+    var week = Math.floor((d - firstMonday) / 604800000) + 1;
+    return { year: year, week: week, monday: d };
+  }
+
+  function weekRangeLabel(monday) {
+    var sunday = new Date(monday);
+    sunday.setDate(sunday.getDate() + 6);
+    function md(dt) { return pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()); }
+    return monday.getFullYear() + '-' + md(monday) + ' ~ ' + md(sunday);
+  }
+
+  function groupRecords(records, mode) {
+    var groups = [];
+    var map = {};
+    records.forEach(function (r) {
+      var d = parseDateTime(r.datetime);
+      if (!d) return;
+      var key, label;
+      if (mode === 'year') {
+        key = String(d.getFullYear());
+        label = d.getFullYear() + ' 年';
+      } else if (mode === 'month') {
+        key = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+        label = d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月';
+      } else if (mode === 'week') {
+        var w = isoWeekOf(d);
+        key = w.year + '-W' + pad2(w.week);
+        label = w.year + ' 年第 ' + w.week + ' 周 · ' + weekRangeLabel(w.monday);
+      } else if (mode === 'day') {
+        key = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+        label = key + ' ' + fmtWeekday(r.datetime);
+      } else {
+        key = 'all';
+        label = '全部记录';
+      }
+      if (!map[key]) {
+        map[key] = { key: key, label: label, records: [] };
+        groups.push(map[key]);
+      }
+      map[key].records.push(r);
+    });
+    groups.forEach(function (g) {
+      g.subtotal = totalDistance(g.records);
+      g.count = g.records.length;
+      g.records = sortedDesc(g.records);
+    });
+    groups.sort(function (a, b) { return a.key < b.key ? 1 : a.key > b.key ? -1 : 0; });
+    return groups;
+  }
+
+  /* 按月汇总，时间升序 */
+  function monthlySummary(records) {
+    return groupRecords(records, 'month').slice().reverse().map(function (g) {
+      return { key: g.key, label: g.label, total: g.subtotal, count: g.count };
+    });
+  }
+
+  /* 近 N 个自然周（含当前周）汇总，时间升序 */
+  function weeklySummary(records, weeks) {
+    weeks = weeks || 12;
+    var cur = isoWeekOf(new Date());
+    var byWeek = {};
+    groupRecords(records, 'week').forEach(function (g) { byWeek[g.key] = g; });
+    var list = [];
+    for (var i = weeks - 1; i >= 0; i--) {
+      var d0 = new Date(cur.monday);
+      d0.setDate(d0.getDate() - i * 7);
+      var w = isoWeekOf(d0);
+      var key = w.year + '-W' + pad2(w.week);
+      var g = byWeek[key];
+      list.push({
+        key: key,
+        label: w.year + ' 年第 ' + w.week + ' 周',
+        range: weekRangeLabel(w.monday),
+        total: g ? g.subtotal : 0,
+        count: g ? g.count : 0
+      });
+    }
+    return list;
+  }
+
+  function currentTotals(records) {
+    var now = new Date();
+    var mk = now.getFullYear() + '-' + pad2(now.getMonth() + 1);
+    var w = isoWeekOf(now);
+    var wk = w.year + '-W' + pad2(w.week);
+    var mt = 0, mc = 0, wt = 0, wc = 0;
+    records.forEach(function (r) {
+      var d = parseDateTime(r.datetime);
+      if (!d) return;
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
+        mt += Number(r.distance); mc++;
+      }
+      var rw = isoWeekOf(d);
+      if (rw.year + '-W' + pad2(rw.week) === wk) {
+        wt += Number(r.distance); wc++;
+      }
+    });
+    return {
+      monthTotal: round2(mt), monthCount: mc,
+      weekTotal: round2(wt), weekCount: wc
+    };
+  }
+
+  /* 累计趋势：按时间升序的 {datetime, total} 序列 */
+  function cumulativeSeries(records) {
+    var arr = records.slice().sort(function (a, b) {
+      return a.datetime < b.datetime ? -1 : a.datetime > b.datetime ? 1 : 0;
+    });
+    var sum = 0;
+    return arr.map(function (r) {
+      sum = round2(sum + Number(r.distance));
+      return { datetime: r.datetime, total: sum };
+    });
+  }
+
   /* ---------- DOM 层 ---------- */
   var els = null;
-  var state = { data: emptyData(), storageOk: true, tab: 'records', editingId: null, toastTimer: null };
+  var state = {
+    data: emptyData(), storageOk: true, tab: 'records', editingId: null,
+    toastTimer: null, groupMode: 'all', collapsed: {}
+  };
 
   function $(id) { return document.getElementById(id); }
 
@@ -248,24 +378,23 @@
   function updateSummary() {
     var total = totalDistance(state.data.records);
     var count = totalCount(state.data.records);
+    var ct = currentTotals(state.data.records);
     $('headerSub').textContent = '累计 ' + formatDistance(total) + ' 米 · ' + count + ' 次';
     $('statTotal').textContent = formatDistance(total);
     $('statCount').textContent = String(count);
-    $('statMonth').textContent = '—';
-    $('statWeek').textContent = '—';
+    $('statMonth').textContent = formatDistance(ct.monthTotal);
+    $('statWeek').textContent = formatDistance(ct.weekTotal);
   }
 
   function renderRecords() {
     var container = $('recordsList');
-    var records = sortedDesc(state.data.records);
+    var records = state.data.records;
     if (!records.length) {
       container.innerHTML = '<div class="empty">🏊 暂无记录<br>点右下角 ＋ 录入第一条打腿距离吧</div>';
       return;
     }
-    var html = '';
-    records.forEach(function (r) {
-      html +=
-        '<div class="record-row" data-id="' + esc(r.id) + '">' +
+    function rowHtml(r) {
+      return '<div class="record-row" data-id="' + esc(r.id) + '">' +
           '<div class="record-main">' +
             '<div class="record-time">' + esc(fmtDisplay(r.datetime)) + ' ' + esc(fmtWeekday(r.datetime)) + '</div>' +
             '<div class="record-dist">' + formatDistance(r.distance) + ' <small>米</small>' +
@@ -277,12 +406,163 @@
             '<button data-act="del" class="del" title="删除" aria-label="删除">🗑</button>' +
           '</div>' +
         '</div>';
+    }
+    if (state.groupMode === 'all') {
+      container.innerHTML = sortedDesc(records).map(rowHtml).join('');
+      return;
+    }
+    var groups = groupRecords(records, state.groupMode);
+    var html = '';
+    groups.forEach(function (g) {
+      var collapsed = !!state.collapsed[g.key];
+      html += '<div class="group-card' + (collapsed ? ' collapsed' : '') + '" data-gkey="' + esc(g.key) + '">' +
+        '<div class="group-head">' +
+          '<span class="group-title">' + esc(g.label) + '</span>' +
+          '<span class="group-meta">' + g.count + ' 次 · <b>' + formatDistance(g.subtotal) + '</b> 米</span>' +
+          '<span class="group-chev">▾</span>' +
+        '</div>' +
+        '<div class="group-body">' + g.records.map(rowHtml).join('') + '</div>' +
+      '</div>';
     });
     container.innerHTML = html;
   }
 
   function renderStatsPage() {
-    /* 统计页在 feature/statistics 分支实现 */
+    var records = state.data.records;
+    var ph = $('statsPlaceholder');
+    if (ph) ph.hidden = true;
+    var months = monthlySummary(records);
+    drawBarChart($('chartMonth'), months.slice(-12).map(function (m) {
+      return { label: parseInt(m.key.slice(5), 10) + '月', value: m.total, valueLabel: Math.round(m.total) };
+    }), '#155df0');
+    var weeks = weeklySummary(records, 12);
+    drawBarChart($('chartWeek'), weeks.map(function (w) {
+      return { label: w.key.slice(w.key.indexOf('W') + 1), value: w.total, valueLabel: Math.round(w.total) };
+    }), '#0891b2');
+    drawLineChart($('chartCum'), cumulativeSeries(records));
+    renderMonthTable(months);
+    renderWeekTable(weeks);
+  }
+
+  function setupCanvas(canvas) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = Math.max(240, canvas.parentElement.clientWidth || 300);
+    var h = 180;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.height = h + 'px';
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawBarChart(canvas, items, color) {
+    var s = setupCanvas(canvas);
+    var ctx = s.ctx, w = s.w, h = s.h;
+    if (!items.length) {
+      ctx.fillStyle = '#67748a';
+      ctx.textAlign = 'center';
+      ctx.font = '13px sans-serif';
+      ctx.fillText('暂无数据', w / 2, h / 2);
+      return;
+    }
+    var padL = 6, padR = 6, padT = 20, padB = 24;
+    var maxV = 1;
+    items.forEach(function (it) { if (it.value > maxV) maxV = it.value; });
+    var bw = (w - padL - padR) / items.length;
+    var barW = Math.min(28, bw * 0.62);
+    items.forEach(function (it, i) {
+      var x = padL + i * bw + (bw - barW) / 2;
+      var bh = ((h - padT - padB) * it.value) / maxV;
+      var y = h - padB - bh;
+      if (bh > 0.5) {
+        ctx.fillStyle = color;
+        roundRectPath(ctx, x, y, barW, bh, Math.min(6, barW / 2));
+        ctx.fill();
+      }
+      ctx.fillStyle = '#67748a';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      if (bh > 20) ctx.fillText(String(it.valueLabel === undefined ? it.value : it.valueLabel), x + barW / 2, y - 4);
+      ctx.fillText(it.label, x + barW / 2, h - 8);
+    });
+  }
+
+  function drawLineChart(canvas, points) {
+    var s = setupCanvas(canvas);
+    var ctx = s.ctx, w = s.w, h = s.h;
+    if (!points.length) {
+      ctx.fillStyle = '#67748a';
+      ctx.textAlign = 'center';
+      ctx.font = '13px sans-serif';
+      ctx.fillText('暂无数据', w / 2, h / 2);
+      return;
+    }
+    var padL = 10, padR = 10, padT = 18, padB = 24;
+    var plotW = w - padL - padR, plotH = h - padT - padB;
+    var maxV = Math.max(1, points[points.length - 1].total);
+    function px(i) { return points.length === 1 ? padL + plotW / 2 : padL + (plotW * i) / (points.length - 1); }
+    function py(v) { return padT + plotH - (plotH * v) / maxV; }
+    ctx.strokeStyle = '#e6ebf4';
+    ctx.lineWidth = 1;
+    for (var g = 0; g <= 3; g++) {
+      var gy = padT + (plotH * g) / 3;
+      ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
+    }
+    ctx.strokeStyle = '#155df0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    points.forEach(function (p, i) {
+      var x = px(i), y = py(p.total);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.fillStyle = '#155df0';
+    points.forEach(function (p, i) {
+      if (points.length > 30 && i % 3 !== 0 && i !== points.length - 1) return;
+      ctx.beginPath(); ctx.arc(px(i), py(p.total), 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = '#67748a';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('0', padL, h - 8);
+    ctx.textAlign = 'right';
+    ctx.fillText(formatDistance(points[points.length - 1].total) + ' 米', w - padR, h - 8);
+    ctx.textAlign = 'left';
+    ctx.fillText(fmtDisplay(points[0].datetime), padL, 12);
+  }
+
+  function renderMonthTable(months) {
+    var el = $('tableMonth');
+    if (!months.length) { el.innerHTML = '<p class="hint">暂无记录</p>'; return; }
+    var rows = months.slice().reverse().map(function (m) {
+      return '<tr><td>' + esc(m.label) + '</td><td>' + m.count + '</td><td>' + formatDistance(m.total) + '</td></tr>';
+    }).join('');
+    el.innerHTML = '<table class="sm"><thead><tr><th>月份</th><th>次数</th><th>距离（米）</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function renderWeekTable(weeks) {
+    var el = $('tableWeek');
+    var rows = weeks.map(function (w) {
+      return '<tr><td>' + esc(w.label) + '</td><td>' + esc(w.range) + '</td><td>' + w.count + '</td><td>' + formatDistance(w.total) + '</td></tr>';
+    }).join('');
+    el.innerHTML = '<table class="sm"><thead><tr><th>周</th><th>日期范围</th><th>次数</th><th>距离（米）</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
   function renderDataPage() {
@@ -293,6 +573,7 @@
     els.undoBtn.hidden = !(state.data.undoStack && state.data.undoStack.length);
     updateSummary();
     renderRecords();
+    if (state.tab === 'stats') renderStatsPage();
   }
 
   function switchTab(tab) {
@@ -375,6 +656,14 @@
   }
 
   function onRecordsAction(e) {
+    var head = e.target.closest('.group-head');
+    if (head) {
+      var card = head.closest('.group-card');
+      var gkey = card.getAttribute('data-gkey');
+      card.classList.toggle('collapsed');
+      if (gkey) state.collapsed[gkey] = card.classList.contains('collapsed');
+      return;
+    }
     var btn = e.target.closest('[data-act]');
     if (!btn) return;
     var row = btn.closest('.record-row');
@@ -449,6 +738,24 @@
     for (var i = 0; i < navs.length; i++) {
       navs[i].addEventListener('click', function () { switchTab(this.getAttribute('data-tab')); });
     }
+    var seg = $('groupSeg');
+    var segBtns = seg.querySelectorAll('button');
+    for (var j = 0; j < segBtns.length; j++) {
+      segBtns[j].addEventListener('click', function () {
+        state.groupMode = this.getAttribute('data-group');
+        for (var k = 0; k < segBtns.length; k++) {
+          segBtns[k].classList.toggle('active', segBtns[k] === this);
+        }
+        renderRecords();
+      });
+    }
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        if (state.tab === 'stats') renderStatsPage();
+      }, 200);
+    });
 
     render();
   }
@@ -473,6 +780,13 @@
     deleteRecord: deleteRecord,
     clearAll: clearAll,
     performUndo: performUndo,
+    isoWeekOf: isoWeekOf,
+    weekRangeLabel: weekRangeLabel,
+    groupRecords: groupRecords,
+    monthlySummary: monthlySummary,
+    weeklySummary: weeklySummary,
+    currentTotals: currentTotals,
+    cumulativeSeries: cumulativeSeries,
     normalizeRecord: normalizeRecord,
     normalizeRecords: normalizeRecords,
     fromLegacyCLI: fromLegacyCLI,

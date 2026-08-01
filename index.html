@@ -156,7 +156,7 @@ details code{background:#e9eef8; padding:1px 5px; border-radius:5px; font-size:1
       <div class="stat-card"><span class="stat-label">本月</span><span class="stat-value" id="statMonth">—</span><span class="stat-unit">米</span></div>
       <div class="stat-card"><span class="stat-label">本周</span><span class="stat-value" id="statWeek">—</span><span class="stat-unit">米</span></div>
     </div>
-    <div class="seg" id="groupSeg" hidden>
+    <div class="seg" id="groupSeg">
       <button data-group="all" class="active">全部</button>
       <button data-group="day">日</button>
       <button data-group="week">周</button>
@@ -167,7 +167,6 @@ details code{background:#e9eef8; padding:1px 5px; border-radius:5px; font-size:1
   </section>
 
   <section id="page-stats" class="page-view" hidden>
-    <p class="hint" id="statsPlaceholder">统计功能开发中…</p>
     <div class="card chart-card"><h2>按月汇总（近 12 个月）</h2><canvas id="chartMonth"></canvas></div>
     <div class="card chart-card"><h2>按周汇总（近 12 周）</h2><canvas id="chartWeek"></canvas></div>
     <div class="card chart-card"><h2>累计趋势</h2><canvas id="chartCum"></canvas></div>
