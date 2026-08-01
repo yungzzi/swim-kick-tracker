@@ -835,6 +835,30 @@
     if (els && els.remindBanner) els.remindBanner.classList.add('hidden');
   }
 
+  function copyTextToClipboard(text, okCb, failCb) {
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) { if (okCb) okCb(); } else if (failCb) failCb();
+      } catch (e) {
+        if (failCb) failCb();
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { if (okCb) okCb(); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
   function onExport() {
     try {
       var obj = buildExportObject(state.data);
@@ -843,8 +867,12 @@
       var text = JSON.stringify(obj, null, 2);
       var afterSave = function () {
         markBackedUp();
-        toast('⬇ 已导出 ' + state.data.records.length + ' 条记录：' + filename +
-          '（若浏览器存成随机名可手动改名，导入只认内容不认文件名）');
+        copyTextToClipboard(filename, function () {
+          toast('⬇ 已导出 ' + state.data.records.length + ' 条记录，文件名已复制到剪贴板：' + filename);
+        }, function () {
+          toast('⬇ 已导出 ' + state.data.records.length + ' 条记录，文件名：' + filename +
+            '（若浏览器存成随机名可手动改名，导入只认内容不认文件名）');
+        });
       };
       // 电脑浏览器（localhost/HTTPS 环境）支持：弹出"保存位置"对话框，可自选文件夹
       // file:// 直接打开时用普通下载，避免弹原生保存框
@@ -885,31 +913,12 @@
       toast('复制失败：' + e.message);
       return;
     }
-    var done = function () {
+    copyTextToClipboard(text, function () {
       markBackedUp();
       toast('✅ 备份内容已复制，可直接粘贴到备忘录/文件保存');
-    };
-    var fallback = function () {
-      try {
-        var ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
-        document.body.appendChild(ta);
-        ta.select();
-        var ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        if (ok) { done(); } else { toast('复制失败：请手动复制'); }
-      } catch (e) {
-        toast('复制失败：' + e.message);
-      }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, fallback);
-    } else {
-      fallback();
-    }
+    }, function () {
+      toast('复制失败：请手动复制');
+    });
   }
 
   function checkBackupReminder() {
