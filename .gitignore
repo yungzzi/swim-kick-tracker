@@ -63,3 +63,5 @@ swim_data.json
 backup/
 # 迁移种子数据（含用户数据，网页首次打开自动导入，不入库）
 seed_data.js
+# 手机版单文件（内联历史数据，不入库；由 tools/build_phone.py 生成）
+手机版/

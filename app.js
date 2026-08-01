@@ -19,6 +19,54 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /* ---------- 兼容旧浏览器/WebView 的最小补齐 ---------- */
+  if (!String.prototype.padStart) {
+    String.prototype.padStart = function (len, ch) {
+      var s = String(this);
+      var fill = ch === undefined ? ' ' : String(ch);
+      while (s.length < len) { s = fill + s; }
+      return s;
+    };
+  }
+  if (!Array.prototype.find) {
+    Array.prototype.find = function (fn) {
+      for (var i = 0; i < this.length; i++) {
+        if (fn(this[i], i, this)) return this[i];
+      }
+      return undefined;
+    };
+  }
+  if (!Array.prototype.findIndex) {
+    Array.prototype.findIndex = function (fn) {
+      for (var i = 0; i < this.length; i++) {
+        if (fn(this[i], i, this)) return i;
+      }
+      return -1;
+    };
+  }
+  if (typeof Element !== 'undefined' && !Element.prototype.matches) {
+    Element.prototype.matches = Element.prototype.msMatchesSelector ||
+      Element.prototype.webkitMatchesSelector ||
+      function (sel) {
+        var all = document.querySelectorAll(sel);
+        for (var i = 0; i < all.length; i++) {
+          if (all[i] === this) return true;
+        }
+        return false;
+      };
+  }
+  if (typeof Element !== 'undefined' && !Element.prototype.closest) {
+    Element.prototype.closest = function (sel) {
+      var el = this;
+      while (el && el.nodeType === 1) {
+        if (el.matches(sel)) return el;
+        el = el.parentNode || null;
+      }
+      return null;
+    };
+  }
+  var EPS = Number.EPSILON || 1e-9;
+
   var STORAGE_KEY = 'swim_counter_v1';
   var DATA_VERSION = 1;
   var MAX_UNDO = 50;
@@ -26,7 +74,7 @@
   /* ---------- 纯函数：格式化 / 解析 ---------- */
   function pad2(n) { return String(n).padStart(2, '0'); }
 
-  function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+  function round2(n) { return Math.round((Number(n) + EPS) * 100) / 100; }
 
   function formatDistance(n) { return round2(n).toFixed(2); }
 
@@ -418,7 +466,8 @@
     var container = $('recordsList');
     var records = state.data.records;
     if (!records.length) {
-      container.innerHTML = '<div class="empty">🏊 暂无记录<br>点右下角 ＋ 录入第一条打腿距离吧</div>';
+      container.innerHTML = '<div class="empty">🏊 暂无记录<br>点右下角 ＋ 录入第一条打腿距离吧<br>' +
+        '<span class="empty-hint">没有历史数据？可在「数据」页导入 JSON 备份，或改用含初始数据的「手机版/index.html」。</span></div>';
       return;
     }
     function rowHtml(r) {
@@ -611,7 +660,11 @@
     });
     var navs = document.querySelectorAll('.nav-btn');
     for (var i = 0; i < navs.length; i++) {
-      navs[i].classList.toggle('active', navs[i].getAttribute('data-tab') === tab);
+      if (navs[i].getAttribute('data-tab') === tab) {
+        navs[i].classList.add('active');
+      } else {
+        navs[i].classList.remove('active');
+      }
     }
     if (tab === 'stats') renderStatsPage();
     if (tab === 'data') renderDataPage();
@@ -729,6 +782,30 @@
     });
   }
 
+  function reimportSeed() {
+    var seed = (typeof window !== 'undefined' && window.SEED_DATA) ? window.SEED_DATA : null;
+    if (!seed) {
+      toast('未找到初始数据（seed_data.js），可在「数据」页导入 JSON 备份');
+      return;
+    }
+    var records;
+    try {
+      records = fromAppExport(seed) || fromLegacyCLI(seed);
+    } catch (e) {
+      toast('初始数据解析失败：' + e.message);
+      return;
+    }
+    if (!records) { toast('初始数据格式无法识别'); return; }
+    askConfirm('重新导入初始数据',
+      '将导入 ' + records.length + ' 条初始记录，并整体替换当前 ' + state.data.records.length + ' 条（可用"撤销"恢复）。确定继续？',
+      '导入', function () {
+        state.data = replaceAll(state.data, records, '重新导入初始数据');
+        saveData();
+        render();
+        toast('✅ 已重新导入 ' + records.length + ' 条记录');
+      });
+  }
+
   function onExport() {
     try {
       var obj = buildExportObject(state.data);
@@ -776,67 +853,87 @@
   }
 
   function init() {
-    els = {
-      toast: $('toast'),
-      undoBtn: $('undoBtn'),
-      fabAdd: $('fabAdd'),
-      formModal: $('formModal'),
-      formTitle: $('formTitle'),
-      inpDistance: $('inpDistance'),
-      inpDatetime: $('inpDatetime'),
-      formCancel: $('formCancel'),
-      formSave: $('formSave'),
-      confirmModal: $('confirmModal'),
-      confirmTitle: $('confirmTitle'),
-      confirmMsg: $('confirmMsg'),
-      confirmCancel: $('confirmCancel'),
-      confirmOk: $('confirmOk'),
-      importFile: $('importFile'),
-      exportBtn: $('exportBtn'),
-      importBtn: $('importBtn')
-    };
-    state.data = loadData();
+    window.onerror = function (msg) { showError(msg); };
+    try {
+      els = {
+        toast: $('toast'),
+        undoBtn: $('undoBtn'),
+        errBanner: $('errBanner'),
+        fabAdd: $('fabAdd'),
+        formModal: $('formModal'),
+        formTitle: $('formTitle'),
+        inpDistance: $('inpDistance'),
+        inpDatetime: $('inpDatetime'),
+        formCancel: $('formCancel'),
+        formSave: $('formSave'),
+        confirmModal: $('confirmModal'),
+        confirmTitle: $('confirmTitle'),
+        confirmMsg: $('confirmMsg'),
+        confirmCancel: $('confirmCancel'),
+        confirmOk: $('confirmOk'),
+        importFile: $('importFile'),
+        exportBtn: $('exportBtn'),
+        importBtn: $('importBtn'),
+        seedImportBtn: $('seedImportBtn')
+      };
+      state.data = loadData();
 
-    els.fabAdd.addEventListener('click', openAddModal);
-    els.formCancel.addEventListener('click', closeFormModal);
-    els.formSave.addEventListener('click', submitForm);
-    els.undoBtn.addEventListener('click', onUndo);
-    els.confirmCancel.addEventListener('click', closeConfirm);
-    els.confirmOk.addEventListener('click', function () {
-      var cb = state.confirmCb;
-      closeConfirm();
-      if (cb) cb();
-    });
-    $('recordsList').addEventListener('click', onRecordsAction);
-    $('clearBtn').addEventListener('click', onClear);
-    els.exportBtn.addEventListener('click', onExport);
-    els.importBtn.addEventListener('click', function () { els.importFile.click(); });
-    els.importFile.addEventListener('change', onImportFile);
-
-    var navs = document.querySelectorAll('.nav-btn');
-    for (var i = 0; i < navs.length; i++) {
-      navs[i].addEventListener('click', function () { switchTab(this.getAttribute('data-tab')); });
-    }
-    var seg = $('groupSeg');
-    var segBtns = seg.querySelectorAll('button');
-    for (var j = 0; j < segBtns.length; j++) {
-      segBtns[j].addEventListener('click', function () {
-        state.groupMode = this.getAttribute('data-group');
-        for (var k = 0; k < segBtns.length; k++) {
-          segBtns[k].classList.toggle('active', segBtns[k] === this);
-        }
-        renderRecords();
+      els.fabAdd.addEventListener('click', openAddModal);
+      els.formCancel.addEventListener('click', closeFormModal);
+      els.formSave.addEventListener('click', submitForm);
+      els.undoBtn.addEventListener('click', onUndo);
+      els.confirmCancel.addEventListener('click', closeConfirm);
+      els.confirmOk.addEventListener('click', function () {
+        var cb = state.confirmCb;
+        closeConfirm();
+        if (cb) cb();
       });
-    }
-    var resizeTimer = null;
-    window.addEventListener('resize', function () {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function () {
-        if (state.tab === 'stats') renderStatsPage();
-      }, 200);
-    });
+      $('recordsList').addEventListener('click', onRecordsAction);
+      $('clearBtn').addEventListener('click', onClear);
+      els.exportBtn.addEventListener('click', onExport);
+      els.importBtn.addEventListener('click', function () { els.importFile.click(); });
+      els.importFile.addEventListener('change', onImportFile);
+      els.seedImportBtn.addEventListener('click', reimportSeed);
 
-    render();
+      var navs = document.querySelectorAll('.nav-btn');
+      for (var i = 0; i < navs.length; i++) {
+        navs[i].addEventListener('click', function () { switchTab(this.getAttribute('data-tab')); });
+      }
+      var seg = $('groupSeg');
+      var segBtns = seg.querySelectorAll('button');
+      for (var j = 0; j < segBtns.length; j++) {
+        segBtns[j].addEventListener('click', function () {
+          state.groupMode = this.getAttribute('data-group');
+          for (var k = 0; k < segBtns.length; k++) {
+            if (segBtns[k] === this) {
+              segBtns[k].classList.add('active');
+            } else {
+              segBtns[k].classList.remove('active');
+            }
+          }
+          renderRecords();
+        });
+      }
+      var resizeTimer = null;
+      window.addEventListener('resize', function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          if (state.tab === 'stats') renderStatsPage();
+        }, 200);
+      });
+
+      render();
+    } catch (e) {
+      showError(e && e.message ? e.message : String(e));
+    }
+  }
+
+  function showError(msg) {
+    if (typeof document === 'undefined') return;
+    var banner = document.getElementById('errBanner');
+    if (!banner) return;
+    banner.textContent = '⚠ 页面出错：' + msg;
+    banner.style.display = 'block';
   }
 
   return {
