@@ -101,6 +101,11 @@ async function main() {
     return els.some(function (r) { return r.textContent.indexOf('初始累计') >= 0; });
   });
   ok(badge, '列表中存在"初始累计"徽标');
+  const remindVisible = await page.$eval('#remindBanner', function (el) { return !el.classList.contains('hidden'); });
+  ok(remindVisible, '首次打开（无备份记录）显示每周备份提醒');
+  await page.click('#remindGo');
+  ok(await page.$eval('#page-data', function (el) { return !el.hidden; }), '"去备份"跳转到数据页');
+  await page.click('.nav-btn[data-tab="records"]');
   const undoHidden = await page.$eval('#undoBtn', function (el) { return el.hidden; });
   ok(undoHidden, '无操作时撤销按钮隐藏');
 
@@ -206,6 +211,9 @@ async function main() {
   const dlPath = await download.path();
   const exportObj = JSON.parse(fs.readFileSync(dlPath, 'utf8'));
   ok(exportObj.records.length === 14 && exportObj.app === 'swim_kick_counter', '导出文件含 14 条记录（App 格式）');
+  ok(await page.$eval('#remindBanner', function (el) { return el.classList.contains('hidden'); }), '导出后提醒条隐藏');
+  await page.click('#copyBackupBtn');
+  await page.waitForTimeout(150);
 
   // 导入旧 CLI 格式（backup/swim_data.json）
   await page.setInputFiles('#importFile', path.join(ROOT, 'backup', 'swim_data.json'));
@@ -234,6 +242,7 @@ async function main() {
   await page.waitForTimeout(300);
   ok(await statTotal(page) === '6450.00' && (await statCount(page)) === '14', '刷新后数据持久化（localStorage）');
   ok((await page.$$eval('.record-row', function (els) { return els.length; })) === 14, '刷新后记录列表仍为 14 行');
+  ok(await page.$eval('#remindBanner', function (el) { return el.classList.contains('hidden'); }), '刷新后（今日已备份）提醒条保持隐藏');
 
   await page.click('.nav-btn[data-tab="data"]');
   await page.click('#seedImportBtn');

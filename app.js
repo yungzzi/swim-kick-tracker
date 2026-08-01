@@ -115,7 +115,13 @@
 
   /* ---------- 纯函数：数据模型 ---------- */
   function emptyData() {
-    return { version: DATA_VERSION, records: [], undoStack: [] };
+    return {
+      version: DATA_VERSION,
+      records: [],
+      undoStack: [],
+      lastBackupAt: null,
+      reminderDismissed: null
+    };
   }
 
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -441,7 +447,9 @@
           return {
             version: DATA_VERSION,
             records: normalizeRecords(parsed.records),
-            undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : []
+            undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
+            lastBackupAt: typeof parsed.lastBackupAt === 'string' ? parsed.lastBackupAt : null,
+            reminderDismissed: typeof parsed.reminderDismissed === 'string' ? parsed.reminderDismissed : null
           };
         }
       } catch (e) { /* 数据损坏则走 seed/空数据 */ }
@@ -806,24 +814,114 @@
       });
   }
 
+  function todayStr() {
+    var n = new Date();
+    return n.getFullYear() + '-' + pad2(n.getMonth() + 1) + '-' + pad2(n.getDate());
+  }
+
+  function daysSinceDateStr(s) {
+    var d = parseDateTime(s + 'T00:00:00');
+    if (!d) return null;
+    var now = new Date();
+    now.setHours(0, 0, 0, 0);
+    d.setHours(0, 0, 0, 0);
+    return Math.round((now - d) / 86400000);
+  }
+
+  function markBackedUp() {
+    state.data.lastBackupAt = todayStr();
+    state.data.reminderDismissed = todayStr();
+    saveData();
+    if (els && els.remindBanner) els.remindBanner.classList.add('hidden');
+  }
+
   function onExport() {
     try {
       var obj = buildExportObject(state.data);
-      var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+      var stamp = todayStr();
+      var filename = 'swim-data-backup-' + stamp + '.json';
+      var text = JSON.stringify(obj, null, 2);
+      var afterSave = function () {
+        markBackedUp();
+        toast('⬇ 已导出 ' + state.data.records.length + ' 条记录：' + filename +
+          '（若浏览器存成随机名可手动改名，导入只认内容不认文件名）');
+      };
+      // 电脑浏览器（localhost/HTTPS 环境）支持：弹出"保存位置"对话框，可自选文件夹
+      // file:// 直接打开时用普通下载，避免弹原生保存框
+      if (window.showSaveFilePicker && typeof location !== 'undefined' && location.protocol !== 'file:') {
+        window.showSaveFilePicker({
+          suggestedName: filename,
+          types: [{ description: 'JSON 备份', accept: { 'application/json': ['.json'] } }]
+        }).then(function (handle) {
+          return handle.createWritable().then(function (w) {
+            return w.write(text).then(function () { return w.close(); });
+          });
+        }).then(afterSave, function (e) {
+          if (e && e.name === 'AbortError') return; // 用户取消
+          toast('导出失败：' + (e && e.message ? e.message : String(e)));
+        });
+        return;
+      }
+      var blob = new Blob([text], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
-      var now = new Date();
-      var stamp = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
       a.href = url;
-      a.download = 'swim-data-backup-' + stamp + '.json';
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      toast('⬇ 已导出 ' + state.data.records.length + ' 条记录');
+      afterSave();
     } catch (e) {
       toast('导出失败：' + e.message);
     }
+  }
+
+  function copyBackup() {
+    var text;
+    try {
+      text = JSON.stringify(buildExportObject(state.data), null, 2);
+    } catch (e) {
+      toast('复制失败：' + e.message);
+      return;
+    }
+    var done = function () {
+      markBackedUp();
+      toast('✅ 备份内容已复制，可直接粘贴到备忘录/文件保存');
+    };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) { done(); } else { toast('复制失败：请手动复制'); }
+      } catch (e) {
+        toast('复制失败：' + e.message);
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function checkBackupReminder() {
+    if (!els || !els.remindBanner) return;
+    var d = state.data;
+    if (d.reminderDismissed === todayStr()) return;
+    var days = d.lastBackupAt ? daysSinceDateStr(d.lastBackupAt) : null;
+    if (days !== null && days < 7) return;
+    els.remindText.textContent = days === null
+      ? '⏰ 还没有导出过备份，建议每周在「数据」页导出一次。'
+      : '⏰ 已 ' + days + ' 天没有备份了，建议每周导出一次。';
+    els.remindBanner.classList.remove('hidden');
   }
 
   function onImportFile(e) {
@@ -874,7 +972,12 @@
         importFile: $('importFile'),
         exportBtn: $('exportBtn'),
         importBtn: $('importBtn'),
-        seedImportBtn: $('seedImportBtn')
+        seedImportBtn: $('seedImportBtn'),
+        copyBackupBtn: $('copyBackupBtn'),
+        remindBanner: $('remindBanner'),
+        remindText: $('remindText'),
+        remindGo: $('remindGo'),
+        remindClose: $('remindClose')
       };
       state.data = loadData();
 
@@ -894,6 +997,16 @@
       els.importBtn.addEventListener('click', function () { els.importFile.click(); });
       els.importFile.addEventListener('change', onImportFile);
       els.seedImportBtn.addEventListener('click', reimportSeed);
+      els.copyBackupBtn.addEventListener('click', copyBackup);
+      els.remindGo.addEventListener('click', function () {
+        els.remindBanner.classList.add('hidden');
+        switchTab('data');
+      });
+      els.remindClose.addEventListener('click', function () {
+        els.remindBanner.classList.add('hidden');
+        state.data.reminderDismissed = todayStr();
+        saveData();
+      });
 
       var navs = document.querySelectorAll('.nav-btn');
       for (var i = 0; i < navs.length; i++) {
@@ -923,6 +1036,7 @@
       });
 
       render();
+      checkBackupReminder();
     } catch (e) {
       showError(e && e.message ? e.message : String(e));
     }
