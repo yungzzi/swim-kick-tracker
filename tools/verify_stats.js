@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 自由泳打腿计数器 - 分组统计纯函数单测
+/* 旧静态网页版 - 分组统计纯函数单测（不覆盖服务器版）
  * 运行：node tools/verify_stats.js（可用 Codex 自带 node）
  */
 'use strict';

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/* 浏览器冒烟测试（Playwright + 系统 Chrome/Edge，移动端视口模拟）
+/* 旧静态网页冒烟测试；服务器版请用 tools/browser_smoke.js。
+ * Playwright + 系统 Chrome/Edge，移动端视口模拟。
  * 运行：node tools/smoke_test.js
  * 说明：需要本机安装 Chrome 或 Edge；Playwright 优先从 Codex 自带运行时解析。
  */
