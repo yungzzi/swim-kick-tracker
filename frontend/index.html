@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#155df0">
+  <title>自由泳打腿 · 训练记录</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <noscript><p>请启用 JavaScript 后使用计数器。</p></noscript>
+  <div id="status" class="status" role="alert" hidden><p id="statusText"></p></div>
+  <section id="loginView" class="login-wrap" hidden>
+    <div class="brand-mark" aria-hidden="true">🏊</div>
+    <h1>自由泳打腿</h1>
+    <p>记录每一次训练，看见一点一滴的进步。</p>
+    <form id="loginForm" class="card">
+      <label class="field-label" for="username">账号</label>
+      <input id="username" autocomplete="username" maxlength="64" required>
+      <label class="field-label" for="password">密码</label>
+      <input id="password" type="password" autocomplete="current-password" maxlength="1024" required>
+      <p id="loginError" class="form-error" role="alert"></p>
+      <button id="loginBtn" class="btn btn-primary" type="submit">登录</button>
+    </form>
+    <p class="hint">登录后，手机与电脑可以查看同一份记录。</p>
+  </section>
+
+  <div id="appView" hidden>
+    <header class="app-header">
+      <div><h1>🏊 自由泳打腿</h1><p class="header-sub" id="headerSub">正在读取记录…</p></div>
+      <div class="header-actions">
+        <button id="undoBtn" class="icon-btn" title="撤销最近操作" aria-label="撤销最近操作" hidden>↶</button>
+        <button id="logoutBtn" class="header-action">退出</button>
+      </div>
+    </header>
+    <main class="page">
+      <section id="page-records" class="page-view">
+        <div class="stats-grid">
+          <div class="stat-card"><span class="stat-label">累计距离</span><span class="stat-value" id="statTotal">—</span><span class="stat-unit">米</span></div>
+          <div class="stat-card"><span class="stat-label">训练次数</span><span class="stat-value" id="statCount">—</span><span class="stat-unit">次</span><span id="recordCount" class="stat-detail"></span></div>
+          <div class="stat-card"><span class="stat-label">本月距离</span><span class="stat-value" id="statMonth">—</span><span class="stat-unit">米</span></div>
+          <div class="stat-card"><span class="stat-label">本周距离</span><span class="stat-value" id="statWeek">—</span><span class="stat-unit">米</span></div>
+        </div>
+        <div class="page-title"><h2>训练记录</h2><button id="refreshBtn" class="text-btn">刷新记录</button></div>
+        <div id="groupSeg" class="seg" aria-label="记录分组">
+          <button data-group="all" class="active">全部</button><button data-group="day">日</button>
+          <button data-group="week">周</button><button data-group="month">月</button><button data-group="year">年</button>
+        </div>
+        <div id="recordsList" class="records-list"></div>
+        <p class="hint">时间统一按北京时间显示。初始累计与调整计入里程，不计入训练次数。</p>
+      </section>
+      <section id="page-stats" class="page-view" hidden>
+        <div class="card chart-card"><h2>近 12 个月</h2><canvas id="chartMonth" aria-label="月度里程柱状图" role="img"></canvas><p class="chart-note">单位：米，包含没有记录的月份。</p></div>
+        <div class="card chart-card"><h2>近 12 周</h2><canvas id="chartWeek" aria-label="每周里程柱状图" role="img"></canvas><p class="chart-note">每周从周一开始。</p></div>
+        <div class="card chart-card"><h2>累计里程趋势</h2><canvas id="chartCum" aria-label="累计里程趋势图" role="img"></canvas></div>
+        <div class="card"><h2>按月汇总</h2><div id="tableMonth" class="table-wrap"></div></div>
+        <div class="card"><h2>最近 12 周汇总</h2><div id="tableWeek" class="table-wrap"></div></div>
+      </section>
+      <section id="page-data" class="page-view" hidden>
+        <div class="card">
+          <h2>备份与迁移</h2>
+          <button id="exportBtn" class="btn btn-primary">导出 JSON 备份</button>
+          <button id="importBtn" class="btn btn-ghost">导入 JSON 备份</button>
+          <input id="importFile" type="file" accept=".json,application/json" hidden>
+          <p class="hint">支持旧网页版与命令行版备份。导入前会显示预览，并在替换前保留恢复副本。</p>
+          <p class="hint">下载完成后，请将备份保存在你能找到的位置。</p>
+        </div>
+        <div class="card"><h2>关于你的记录</h2><p>记录保存在你的服务器上。更换浏览器后，登录即可查看。</p><p class="hint">新增或修改需联网。出现“未确认保存”时，请先刷新核对，避免重复录入。</p></div>
+        <div class="card danger-card"><h2>清空记录</h2><button id="clearBtn" class="btn btn-danger">清空所有记录</button><p class="hint">需要再次确认，之后仍可撤销最近操作。</p></div>
+      </section>
+    </main>
+    <button id="fabAdd" class="fab" aria-label="新增记录">＋</button>
+    <nav class="bottom-nav" aria-label="主要页面">
+      <button class="nav-btn active" data-tab="records">☰<span>记录</span></button>
+      <button class="nav-btn" data-tab="stats">▥<span>统计</span></button>
+      <button class="nav-btn" data-tab="data">⇅<span>数据</span></button>
+    </nav>
+  </div>
+
+  <dialog id="recordDialog" aria-labelledby="formTitle">
+    <form id="recordForm" class="sheet">
+      <h2 id="formTitle">新增训练记录</h2>
+      <label class="field-label" for="inpKind">记录类型</label>
+      <select id="inpKind"><option value="training">训练</option><option value="balance">初始累计</option><option value="adjustment">里程调整</option></select>
+      <label class="field-label" for="inpDistance">距离（米，最多两位小数）</label>
+      <input id="inpDistance" type="number" inputmode="decimal" step="0.01" max="1000000000" min="0.01" required>
+      <label class="field-label" for="inpDatetime">日期时间（北京时间）</label>
+      <input id="inpDatetime" type="datetime-local" step="1" required>
+      <label class="field-label" for="inpNote">备注（可选）</label>
+      <input id="inpNote" type="text" maxlength="200">
+      <p id="formError" class="form-error" role="alert"></p>
+      <div class="sheet-actions"><button type="button" id="formCancel" class="btn btn-ghost">取消</button><button id="formSave" type="submit" class="btn btn-primary">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle">
+    <form id="confirmForm" class="sheet">
+      <h2 id="confirmTitle">确认操作</h2><p id="confirmMsg" class="dialog-message"></p>
+      <label id="confirmationLabel" class="field-label" for="confirmation" hidden>请输入“确认清空”</label>
+      <input id="confirmation" autocomplete="off" hidden>
+      <label id="importCheckLabel" class="inline-check" hidden><input id="importCheck" type="checkbox">我确认用这份备份替换现有记录</label>
+      <p id="confirmError" class="form-error" role="alert"></p>
+      <div class="sheet-actions"><button id="confirmCancel" type="button" class="btn btn-ghost">取消</button><button id="confirmOk" type="submit" class="btn btn-primary">确认</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>

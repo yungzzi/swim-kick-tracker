@@ -64,6 +64,9 @@ class Database:
         with self.transaction(write=True) as connection:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
+                existing = connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchone()
+                if existing:
+                    raise RuntimeError("目标数据库已有未知表，已停止初始化，未覆盖现有数据")
                 for statement in SCHEMA.split(";"):
                     if statement.strip():
                         connection.execute(statement)

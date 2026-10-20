@@ -39,7 +39,7 @@ def restore_to(source, target):
             raise ValueError("备份数据库损坏")
         if connection.execute("PRAGMA user_version").fetchone()[0] != 1:
             raise ValueError("备份结构版本不受支持")
-        for table in ("users", "records", "metadata", "operations", "sessions"):
+        for table in ("users", "records", "metadata", "operations", "sessions", "mutations", "login_attempts"):
             connection.execute(f"SELECT * FROM {table} LIMIT 0")
         target.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)

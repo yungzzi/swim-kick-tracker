@@ -17,6 +17,7 @@ class Settings:
         if (url.scheme not in ("http", "https") or not url.hostname or url.username
                 or url.password or url.path or url.query or url.fragment):
             raise ValueError("SWIM_PUBLIC_URL 必须是完整的站点来源，不含路径或结尾斜杠")
+        _ = url.port  # Validate malformed/out-of-range port numbers as early as startup.
         if url.scheme == "http" and url.hostname not in ("localhost", "127.0.0.1", "::1"):
             raise ValueError("HTTP 仅允许本机开发；公网访问必须配置 HTTPS")
         if not 1 <= self.session_days <= 90:

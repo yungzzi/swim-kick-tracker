@@ -167,6 +167,8 @@ def test_reject_damaged_duplicate_and_inconsistent_imports(logged):
         {"records": [{"id": "same", "distance": 1, "datetime": "2026-10-20T10:00"}] * 2},
         {"records": [{"distance": 1, "datetime": "2026-02-30T10:00"}]},
         {"logs": [{"time": "2026-10-20T10:00"}]},
+        {"logs": [None]},
+        {"version": 999, "records": []},
         {**legacy_document(), "total_distance": 9999},
         {"records": [False]},
         {"records": [{"distance": "NaN", "datetime": "2026-10-20T10:00"}]},
@@ -208,6 +210,10 @@ def test_persistence_restart_backup_restore_and_private_paths(logged, tmp_path):
 
 
 def test_request_policy_size_limit_and_host(logged):
+    home = logged.get("/")
+    assert home.status_code == 200 and '/assets/app.js' in home.text
+    assert logged.get("/assets/app.js").status_code == 200
+    assert logged.get("/assets/../../backend/main.py").status_code == 404
     assert logged.get("/api/health", headers={"Host": "evil.example"}).status_code == 400
     assert logged.get("/api/state").headers["cache-control"] == "no-store"
     assert "frame-ancestors 'none'" in logged.get("/api/health").headers["content-security-policy"]
@@ -255,3 +261,15 @@ def test_future_database_version_not_overwritten(tmp_path):
     connection.close()
     with pytest.raises(RuntimeError):
         Database(settings).initialize()
+
+
+def test_unknown_database_not_initialized_over_existing_data(tmp_path):
+    settings = Settings(tmp_path)
+    with sqlite3.connect(settings.database) as connection:
+        connection.execute("CREATE TABLE other_project(value TEXT)")
+        connection.execute("INSERT INTO other_project VALUES('keep')")
+    with pytest.raises(RuntimeError):
+        Database(settings).initialize()
+    with sqlite3.connect(settings.database) as connection:
+        assert connection.execute("SELECT value FROM other_project").fetchone()[0] == "keep"
+        assert connection.execute("SELECT COUNT(*) FROM sqlite_master WHERE name='users'").fetchone()[0] == 0

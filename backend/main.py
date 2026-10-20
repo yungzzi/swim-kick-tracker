@@ -52,6 +52,7 @@ def create_app(settings=None):
         return JSONResponse({"detail": str(error)}, status_code=404)
 
     @app.exception_handler(sqlite3.OperationalError)
+    @app.exception_handler(OSError)
     async def database_unavailable(request, error):
         return JSONResponse({"detail": "数据库暂时不可用，未确认保存，请稍后刷新核对"}, status_code=503)
 
