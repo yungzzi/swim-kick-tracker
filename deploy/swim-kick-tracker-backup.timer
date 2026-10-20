@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Swim Kick Tracker backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=swim-kick-tracker-backup.service
+
+[Install]
+WantedBy=timers.target

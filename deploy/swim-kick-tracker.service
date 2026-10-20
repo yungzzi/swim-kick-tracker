@@ -1,0 +1,26 @@
+[Unit]
+Description=Swim Kick Tracker API and web application
+After=network.target
+
+[Service]
+Type=simple
+User=swimtracker
+Group=swimtracker
+WorkingDirectory=/opt/swim-kick-tracker
+EnvironmentFile=/etc/swim-kick-tracker.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/swim-kick-tracker/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 18080 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/swim-kick-tracker
+MemoryMax=768M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

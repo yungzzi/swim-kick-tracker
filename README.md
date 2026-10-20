@@ -1,0 +1,81 @@
+# Swim Kick Tracker · 自由泳打腿里程记录器
+
+服务器版采用原生 HTML/CSS/JavaScript、FastAPI 和 SQLite。登录后，手机与电脑访问同一份记录。
+
+支持训练录入与编辑、初始累计和调整、日/周/月/年分组、图表、最多 50 步服务器撤销、旧 JSON 迁移、业务数据导出、数据库备份与恢复。全部训练时间按北京时间显示和统计。
+
+## 当前状态
+
+- 本地开发版已实现；云服务器部署尚未执行。
+- 单账号，由管理命令创建；没有开放注册。
+- SQLite 是业务数据来源，浏览器不再保存一份独立的训练数据库。
+- 原 Python 命令行版、根目录静态网页和 `手机版/` 保留为旧版。**新版入口是运行后端后的 HTTP 地址，不能双击 `frontend/index.html` 使用。**
+- 原始 `dist/`、`backup/` 和旧浏览器数据不会被启动程序自动覆盖。迁移需要选择备份、核对预览并确认。
+
+## 本地运行（Windows PowerShell）
+
+需要 Python 3.10–3.12；目标服务器使用 Ubuntu 24.04 自带的 Python 3.12。推荐为服务器版单独创建环境：
+
+```powershell
+python -m venv .venv-server
+.\.venv-server\Scripts\python.exe -m pip install -r requirements.txt -c requirements.lock
+.\.venv-server\Scripts\python.exe tools\run_local.py
+```
+
+已有开发环境时，也可双击 `启动服务器版.bat`。
+
+访问终端显示的 `http://127.0.0.1:8000`。首次本地启动会生成一个仅供本机使用的账号，登录信息在 **`data/local-login.txt`**，不会写入 Git 或发布包。它不是服务器部署账号。
+
+端口占用时使用 `tools\run_local.py --port 8001`，并使用显示的新地址。启动器固定只监听本机回环地址。
+
+修改本地密码：
+
+```powershell
+.\.venv-server\Scripts\python.exe -m backend.manage reset-password owner
+```
+
+密码通过终端交互输入，不写进命令历史。重置会撤销已登录会话；`local-login.txt` 中的旧密码随后不再有效。
+
+## 迁移旧记录
+
+登录 → 数据 → 导入 JSON 备份 → 核对条数、累计、日期范围和类型 → 勾选替换确认。
+
+- 兼容旧网页版导出的 `records`，以及命令行版的 `logs`。
+- 已知历史源在 `backup/swim_data.json`（14 条、6450 米），根目录 `swim_data.json` 是旧测试副本。
+- 第一条 2600 米“初始累计”会单独标记：迁移仍是 14 条记录，训练次数为 13，不把历史汇总当作一次训练。
+- 旧 CLI 的负数更正保留为“里程调整”。累计不一致、日期无效、重复 ID 或超限文件会拒绝导入，不静默丢弃记录。
+- Via 中是否另有新记录仍未知，项目中的 14 条不能证明是最新数据。恢复前保留 Via 应用数据、旧 HTML 和已经导出的文件。
+- 文件最多 2 MB，最多 5000 条。导入为整体替换，导入前自动做数据库备份，也可以撤销。
+
+## 测试
+
+```powershell
+.\.venv-server\Scripts\python.exe -m pip install -r requirements-dev.txt -c requirements.lock
+.\.venv-server\Scripts\python.exe -m pytest -q
+node tools\browser_smoke.js
+```
+
+浏览器测试需要 Node.js、Chrome/Edge 和 `playwright-core`。脚本优先使用已安装模块，并兼容 Codex 自带的测试运行时；其他环境可设置 `PLAYWRIGHT_MODULE` 和 `BROWSER_EXECUTABLE`。它自行启动本机临时服务，使用独立临时数据库，结束后关闭，不读写个人 `data/`。
+
+Windows 上运行测试时，执行环境需要允许 Python 的本机回环连接。某些沙箱会阻断 asyncio 创建 socket，这与应用的远程网络访问无关。
+
+完整版本锁定在 `requirements.lock`；运行依赖与测试依赖分别在 `requirements.txt`、`requirements-dev.txt`。锁文件用作 constraints，不会把全部测试包装入生产环境。
+
+## 工程导航
+
+| 位置 | 内容 |
+|---|---|
+| `frontend/` | 新版页面、样式、浏览器端状态和 API 调用 |
+| `backend/` | 配置、鉴权、数据模型、SQLite、接口、统计和管理命令 |
+| `tests/` | 后端测试与浏览器测试的临时服务 |
+| `tools/browser_smoke.js` | 浏览器端到端验证 |
+| `deploy/` | Nginx、systemd、定时备份和 IP 证书续期模板 |
+| `data/` | 本机数据库、账号信息和备份，忽略提交 |
+| `docs/` | 工程说明、部署步骤、教学路线和验收记录 |
+
+- [工程说明](docs/工程说明.md)
+- [部署说明](docs/部署说明.md)
+- [后续教学路线](docs/后续教学路线.md)
+- [验证记录](docs/验证记录.md)
+
+Git 功能分支采用 `codex/...`，完成验证后使用 `git merge --no-ff` 合并到 `main`，保留合并节点。`v2.1-web-legacy` 保存了本次升级前的基线。数据库及备份不进入 Git，回滚代码不会回滚数据。

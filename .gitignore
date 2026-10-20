@@ -79,3 +79,5 @@ data/
 .coverage
 htmlcov/
 test-results/
+artifacts/
+node_modules/

@@ -1,0 +1,16 @@
+[Unit]
+Description=Consistent backup of Swim Kick Tracker database
+
+[Service]
+Type=oneshot
+User=swimtracker
+Group=swimtracker
+WorkingDirectory=/opt/swim-kick-tracker
+EnvironmentFile=/etc/swim-kick-tracker.env
+ExecStart=/opt/swim-kick-tracker/.venv/bin/python -m backend.manage backup --keep 30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/swim-kick-tracker
