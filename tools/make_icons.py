@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成 PWA 图标 icons/icon-{180,192,512}.png（纯 Python 标准库，无第三方依赖）。
+"""旧静态网页图标工具，不用于当前服务器版构建。
+
+生成 icons/icon-{180,192,512}.png（纯 Python 标准库，无第三方依赖）。
 
 设计：蓝→深蓝渐变圆角方形背景；三条白色距离柱；两道白色浪花。
 运行：python tools/make_icons.py

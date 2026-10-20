@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""从 backup/swim_data.json 生成 seed_data.js（网页版首次打开自动导入）。
+"""旧版生成工具：从 backup/swim_data.json 生成静态网页历史种子 seed_data.js。
+
+仅供历史复现，不读取新版 SQLite，不用于服务器版迁移或部署。
 
 校验：14 条日志、累计 6450.0 米、首末时间与源文件一致。
 运行：python tools/make_seed.py

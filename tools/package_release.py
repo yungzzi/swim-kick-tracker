@@ -4,7 +4,7 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ("README.md", "requirements.txt", "requirements.lock", ".env.example")
+FILES = ("README.md", "使用说明.md", "requirements.txt", "requirements.lock", ".env.example")
 DIRECTORIES = ("backend", "frontend", "deploy", "docs")
 
 

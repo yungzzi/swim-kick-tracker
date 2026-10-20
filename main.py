@@ -1,3 +1,4 @@
+"""旧命令行版：使用独立 JSON 数据，仅供历史参考；当前入口见 README.md。"""
 import json
 import datetime
 import os
