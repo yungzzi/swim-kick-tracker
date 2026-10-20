@@ -1,83 +1,41 @@
-# 自由泳打腿记录器 生成的用户数据/日志文件（核心忽略）
-swim_data.json
-打腿记录日志.txt
-
-# Python 编译缓存文件
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# 编辑器/IDE 配置文件
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
-
-# 系统垃圾文件
-.DS_Store
-Thumbs.db
-
-# ========================
-# PyInstaller打包忽略规则（新增！）
-# ========================
-# 打包输出目录
-build/
-dist/
-# 打包配置文件
-*.spec
-# 可执行文件
-*.exe
-*.exe~
-
-# ========================
-# 游泳日志项目专属
-# ========================
-# 数据文件（可选，如果你不想提交用户数据）
-swim_data.json
-打腿记录日志.txt
-# 图标文件（可选，如果你想提交图标则删除这行）
-*.ico
-
-# ========================
-# 网页版（移动端）新增
-# ========================
-# 历史数据备份（含用户数据，不入库）
-backup/
-# 迁移种子数据（含用户数据，网页首次打开自动导入，不入库）
-seed_data.js
-# 手机版单文件（内联历史数据，不入库；由 tools/build_phone.py 生成）
-手机版/
-
-# Server runtime and private configuration
-.venv-server/
-.venv/
-data/
+# 本机运行数据与配置
+/data/
+/.venv-server/
+/.venv/
 .env
 .env.*
 !.env.example
 *.sqlite3
 *.sqlite3-*
+
+# Python、测试与编辑器缓存
+__pycache__/
+*.py[cod]
 .pytest_cache/
 .coverage
 htmlcov/
-test-results/
-artifacts/
+*.egg-info/
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# 按需生成的发布包和测试结果
+/artifacts/
+/test-results/
 node_modules/
+
+# 防止本机恢复旧文件时误提交私人数据或构建产物
+/backup/
+/手机版/
+/seed_data.js
+/swim_data.json
+/打腿记录日志.txt
+/build/
+/dist/
+*.spec
+*.exe
+*.exe~
