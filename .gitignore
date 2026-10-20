@@ -65,3 +65,17 @@ backup/
 seed_data.js
 # 手机版单文件（内联历史数据，不入库；由 tools/build_phone.py 生成）
 手机版/
+
+# Server runtime and private configuration
+.venv-server/
+.venv/
+data/
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+.pytest_cache/
+.coverage
+htmlcov/
+test-results/
