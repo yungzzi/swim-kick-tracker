@@ -11,16 +11,16 @@
 - SQLite 是业务数据来源，浏览器不再保存一份独立的训练数据库。
 - 同一地址响应式适配两端：手机使用卡片、底部导航和录入弹层；宽屏使用侧边导航、记录表格与并排图表。支持常用训练距离一键填入，改变窗口宽度会保留当前未提交表单。
 - 旧 CLI、静态网页、`手机版/`、旧构建产物和旧虚拟环境已移除。旧源码由 Git 历史保留；本机旧数据归档见[恢复说明](docs/旧版与数据恢复说明.md)。**入口是运行后端后的 HTTP 地址，不能双击 `frontend/index.html` 使用。**
-- 本机运行使用 `.venv-server/`，业务数据保存在 `data/`；这两处都不进入 Git。
+- 本机运行使用 `.venv/`，业务数据保存在 `data/`；这两处都不进入 Git。
 
 ## 本地运行（Windows PowerShell）
 
 需要 Python 3.10–3.12；目标服务器使用 Ubuntu 24.04 自带的 Python 3.12。推荐为服务器版单独创建环境：
 
 ```powershell
-python -m venv .venv-server
-.\.venv-server\Scripts\python.exe -m pip install -r requirements.txt -c requirements.lock
-.\.venv-server\Scripts\python.exe tools\run_local.py
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -c requirements.lock
+.\.venv\Scripts\python.exe tools\run_local.py
 ```
 
 已有开发环境时，也可双击 `启动服务器版.bat`。
@@ -32,7 +32,7 @@ python -m venv .venv-server
 修改本地密码：
 
 ```powershell
-.\.venv-server\Scripts\python.exe -m backend.manage reset-password owner
+.\.venv\Scripts\python.exe -m backend.manage reset-password owner
 ```
 
 密码通过终端交互输入，不写进命令历史。重置会撤销已登录会话；`local-login.txt` 中的旧密码随后不再有效。
@@ -52,8 +52,8 @@ python -m venv .venv-server
 ## 测试
 
 ```powershell
-.\.venv-server\Scripts\python.exe -m pip install -r requirements-dev.txt -c requirements.lock
-.\.venv-server\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -c requirements.lock
+.\.venv\Scripts\python.exe -m pytest -q
 node tools\browser_smoke.js
 ```
 
@@ -73,7 +73,7 @@ Windows 上运行测试时，执行环境需要允许 Python 的本机回环连�
 | `tools/browser_smoke.js` | 浏览器端到端验证 |
 | `deploy/` | Nginx、systemd、定时备份和 IP 证书续期模板 |
 | `data/` | 本机数据库、账号信息和备份，忽略提交 |
-| `.venv-server/` | 本机开发环境，忽略提交；首次运行时按上面的步骤创建 |
+| `.venv/` | 本机开发环境，忽略提交；首次运行时按上面的步骤创建 |
 | `docs/` | 工程说明、部署步骤、教学路线和验收记录 |
 
 - [日常使用说明](使用说明.md)
