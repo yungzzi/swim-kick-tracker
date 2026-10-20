@@ -5,6 +5,7 @@
     editId: null, formRevision: 0, confirm: null, pending: null, loadSerial: 0,
     refreshQueued: false, resumeForm: false };
   let toastTimer;
+  const desktop = window.matchMedia('(min-width: 900px)');
   const fmt = value => Number(value).toFixed(2);
   const localNow = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19);
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -100,6 +101,22 @@
       <button data-act="delete" aria-label="删除记录" class="del">🗑</button></div></div>`;
   }
 
+  function recordList(records) {
+    if (!desktop.matches) return records.map(row).join('');
+    return `<div class="records-table-wrap"><table class="records-table">
+      <caption class="sr-only">训练记录，时间统一为北京时间</caption>
+      <thead><tr><th scope="col">日期时间</th><th scope="col">距离 / 米</th>
+      <th scope="col">类型</th><th scope="col">备注</th><th scope="col">操作</th></tr></thead>
+      <tbody>${records.map(record => `<tr data-id="${escape(record.id)}">
+        <td><time datetime="${escape(record.datetime)}">${escape(record.datetime.slice(0, 10))}<br><span class="muted">${escape(record.datetime.slice(11))}</span></time></td>
+        <td class="distance-cell">${fmt(record.distance)}</td>
+        <td><span class="kind-badge${record.kind === 'training' ? ' training' : ''}">${kindLabel(record.kind) || '训练'}</span></td>
+        <td class="note-cell">${record.note ? escape(record.note) : '<span class="muted">—</span>'}</td>
+        <td><div class="row-actions"><button data-act="edit" aria-label="编辑记录" title="编辑记录">✏️</button>
+        <button data-act="delete" aria-label="删除记录" title="删除记录" class="del">🗑</button></div></td>
+      </tr>`).join('')}</tbody></table></div>`;
+  }
+
   function render() {
     if (!state.data) return;
     const data = state.data, total = data.summary;
@@ -107,6 +124,7 @@
     $('statTotal').textContent = fmt(total.distance);
     $('statCount').textContent = total.training_count;
     $('recordCount').textContent = `共 ${total.record_count} 条记录`;
+    $('recordSummary').textContent = `${total.record_count} 条记录 · 按时间倒序排列`;
     $('statMonth').textContent = fmt(total.month.distance);
     $('statWeek').textContent = fmt(total.week.distance);
     $('undoBtn').hidden = !data.undo;
@@ -114,11 +132,11 @@
     document.querySelectorAll('[data-group]').forEach(button =>
       button.classList.toggle('active', button.dataset.group === state.group));
     if (!data.records.length) $('recordsList').innerHTML = '<div class="empty">还没有记录<br>点右下角 ＋ 开始记录，或在「数据」页导入历史备份。</div>';
-    else if (state.group === 'all') $('recordsList').innerHTML = data.records.map(row).join('');
+    else if (state.group === 'all') $('recordsList').innerHTML = recordList(data.records);
     else $('recordsList').innerHTML = data.groups.map(group =>
       `<details class="group-card" open><summary class="group-head"><span class="group-title">${escape(groupLabel(group.key))}</span>
-      <span class="group-meta">${group.training_count} 次训练 · ${group.record_count} 条<br><b>${fmt(group.distance)}</b> 米 ▾</span></summary>
-      <div>${group.records.map(row).join('')}</div></details>`).join('');
+      <span class="group-meta">${group.training_count} 次训练 · ${group.record_count} 条<br><b>${fmt(group.distance)}</b> 米 <span class="group-chevron" aria-hidden="true">▾</span></span></summary>
+      <div>${recordList(group.records)}</div></details>`).join('');
     if (state.tab === 'stats') renderStats();
   }
 
@@ -129,7 +147,7 @@
   }
 
   function chart(id, items, cumulative = false) {
-    const canvas = $(id), width = Math.max(260, canvas.parentElement.clientWidth - 28);
+    const canvas = $(id), width = Math.max(1, canvas.getBoundingClientRect().width);
     const height = 200, ratio = window.devicePixelRatio || 1;
     canvas.width = width * ratio; canvas.height = height * ratio;
     const context = canvas.getContext('2d');
@@ -187,7 +205,12 @@
   function switchTab(tab) {
     state.tab = tab;
     ['records', 'stats', 'data'].forEach(name => $('page-' + name).hidden = name !== tab);
-    document.querySelectorAll('[data-tab]').forEach(button => button.classList.toggle('active', button.dataset.tab === tab));
+    document.querySelectorAll('[data-tab]').forEach(button => {
+      const active = button.dataset.tab === tab;
+      button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
     if (tab === 'stats' && state.data) requestAnimationFrame(renderStats);
   }
 
@@ -201,10 +224,21 @@
     $('inpDatetime').value = record ? record.datetime : localNow();
     $('inpNote').value = record ? record.note : '';
     $('inpKind').value = record ? record.kind : 'training';
-    $('inpDistance').min = $('inpKind').value === 'training' ? '0.01' : '-1000000000';
+    updateDistanceControls();
     $('formError').textContent = '';
     $('formSave').disabled = false;
     $('recordDialog').showModal();
+    if (desktop.matches) $('inpDistance').focus();
+  }
+
+  function updateDistanceControls() {
+    $('inpDistance').min = $('inpKind').value === 'training' ? '0.01' : '-1000000000';
+    $('distancePresets').hidden = $('inpKind').value !== 'training';
+    document.querySelectorAll('[data-distance]').forEach(button => {
+      const selected = $('inpDistance').value !== '' && Number($('inpDistance').value) === Number(button.dataset.distance);
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
   }
 
   async function perform(path, method, payload = {}, revision = state.data?.revision) {
@@ -273,9 +307,15 @@
   });
   $('refreshBtn').addEventListener('click', () => refresh());
   $('fabAdd').addEventListener('click', () => openRecord());
+  $('headerAdd').addEventListener('click', () => openRecord());
   $('formCancel').addEventListener('click', () => { if (!state.busy) $('recordDialog').close(); });
-  $('inpKind').addEventListener('change', () => {
-    $('inpDistance').min = $('inpKind').value === 'training' ? '0.01' : '-1000000000';
+  $('inpKind').addEventListener('change', updateDistanceControls);
+  $('inpDistance').addEventListener('input', updateDistanceControls);
+  $('distancePresets').addEventListener('click', event => {
+    const button = event.target.closest('[data-distance]');
+    if (!button) return;
+    $('inpDistance').value = button.dataset.distance;
+    updateDistanceControls();
   });
   $('recordDialog').addEventListener('cancel', event => { if (state.busy) event.preventDefault(); });
   $('confirmDialog').addEventListener('cancel', event => { if (state.busy) event.preventDefault(); });
@@ -377,6 +417,8 @@
   window.addEventListener('online', () => { if (state.csrf) refresh(true); });
   window.addEventListener('offline', () => status('当前已断网，新操作尚不能保存。请保留输入，联网后刷新核对。'));
   window.addEventListener('resize', () => { if (state.tab === 'stats' && state.data) renderStats(); });
+  if (desktop.addEventListener) desktop.addEventListener('change', render);
+  else desktop.addListener(render);
   (async () => {
     try {
       const session = await api('/api/session');

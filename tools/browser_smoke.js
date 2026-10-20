@@ -199,9 +199,75 @@ async function main() {
     await login(page, url, password); await total(page, '3600.00');
     check(true, 'logout does not delete business records');
     await page.click('[data-tab=records]');
-    await page.screenshot({ path: path.join(screenshots, 'server-mobile.png'), fullPage: true });
-    await page.setViewportSize({ width: 1100, height: 1000 }); await page.click('[data-tab=stats]');
+    for (const width of [320, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForFunction(() => document.querySelectorAll('.record-row').length === 9);
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        'record page fits narrow and tablet width ' + width);
+    }
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.waitForFunction(() => document.querySelectorAll('.records-table tbody tr').length === 9);
+    check(await page.isVisible('#headerAdd') && !await page.isVisible('#fabAdd'), 'desktop provides header create action');
+    check(await page.evaluate(() => getComputedStyle(document.querySelector('.bottom-nav')).flexDirection === 'column'),
+      'desktop uses side navigation');
+    await page.click('[data-group=month]');
+    await page.waitForFunction(() => document.querySelectorAll('.group-card .records-table').length === 3);
+    check(await page.locator('.records-table tbody tr').count() === 9, 'grouped desktop tables preserve all records');
+    await page.click('[data-group=all]');
+    await page.waitForFunction(() => document.querySelectorAll('.records-table').length === 1);
+    await page.locator('.records-table [data-id="october"] [data-act=edit]').click();
+    check(await page.inputValue('#inpDistance') === '200.00', 'desktop table opens the correct editor');
+    await page.fill('#inpDistance', '225.50'); await page.click('#formSave'); await total(page, '3625.50');
+    check(true, 'desktop table editing saves through shared API');
+    await page.click('#undoBtn'); await page.click('#confirmOk'); await total(page, '3600.00');
+    await page.locator('#confirmDialog').waitFor({ state: 'hidden' });
+    await page.locator('.records-table [data-id="october"] [data-act=delete]').click();
+    await page.click('#confirmOk'); await total(page, '3400.00');
+    await page.locator('#confirmDialog').waitFor({ state: 'hidden' });
+    await page.click('#undoBtn'); await page.click('#confirmOk'); await total(page, '3600.00');
+    await page.locator('#confirmDialog').waitFor({ state: 'hidden' });
+    check(true, 'desktop table deletion and undo share the same records');
+    await page.screenshot({ path: path.join(screenshots, 'server-desktop.png') });
+    await page.click('[data-tab=stats]');
+    await page.waitForFunction(() => {
+      const month = document.getElementById('chartMonth').parentElement.getBoundingClientRect();
+      const week = document.getElementById('chartWeek').parentElement.getBoundingClientRect();
+      return week.x > month.x && Math.abs(week.y - month.y) < 2;
+    });
+    check(true, 'desktop charts are side by side');
+    check(await page.evaluate(() => {
+      const card = id => document.getElementById(id).parentElement.getBoundingClientRect();
+      return card('chartCum').width > card('chartMonth').width * 1.8;
+    }), 'cumulative chart uses the full content width');
     await page.screenshot({ path: path.join(screenshots, 'server-stats.png'), fullPage: true });
+    await page.click('[data-tab=records]'); await page.click('#headerAdd');
+    await page.click('[data-distance="300"]'); await page.fill('#inpNote', '切换布局保留草稿');
+    check(await page.inputValue('#inpDistance') === '300', 'distance presets fill the form');
+    const centered = await page.locator('#recordDialog').boundingBox();
+    check(Math.abs(centered.x + centered.width / 2 - 720) < 2, 'desktop editor is centered');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelectorAll('.record-row').length === 9);
+    check(await page.inputValue('#inpDistance') === '300' && await page.inputValue('#inpNote') === '切换布局保留草稿',
+      'layout switch preserves the unsubmitted draft');
+    const sheet = await page.locator('#recordDialog').boundingBox();
+    check(Math.abs(sheet.y + sheet.height - 844) < 2, 'mobile editor is a bottom sheet');
+    await page.selectOption('#inpKind', 'adjustment');
+    check(!await page.isVisible('#distancePresets'), 'training presets stay out of adjustment entry');
+    await page.selectOption('#inpKind', 'training');
+    await page.setViewportSize({ width: 375, height: 568 });
+    await page.locator('#formSave').scrollIntoViewIfNeeded();
+    const save = await page.locator('#formSave').boundingBox();
+    check(save.height >= 44 && save.y >= 0 && save.y + save.height <= 569, 'save action remains reachable on a short mobile viewport');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: path.join(screenshots, 'server-mobile-form.png') });
+    await page.click('#formCancel');
+    await total(page, '3600.00'); check(true, 'cancelled layout-switch draft does not write data');
+    await page.screenshot({ path: path.join(screenshots, 'server-mobile.png') });
+    await page.click('[data-tab=stats]');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'mobile charts and tables do not overflow the page');
+    const monthMobile = await page.locator('#chartMonth').boundingBox();
+    const weekMobile = await page.locator('#chartWeek').boundingBox();
+    check(weekMobile.y > monthMobile.y + monthMobile.height, 'mobile charts stack vertically');
     check(errors.length === 0, 'no browser JavaScript errors: ' + JSON.stringify(errors));
     check(csp.length === 0, 'no CSP violations: ' + JSON.stringify(csp));
     await otherContext.close(); await context.close();

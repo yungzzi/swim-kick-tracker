@@ -30,6 +30,7 @@
     <header class="app-header">
       <div><h1>🏊 自由泳打腿</h1><p class="header-sub" id="headerSub">正在读取记录…</p></div>
       <div class="header-actions">
+        <button id="headerAdd" class="header-add">＋ 新增记录</button>
         <button id="undoBtn" class="icon-btn" title="撤销最近操作" aria-label="撤销最近操作" hidden>↶</button>
         <button id="logoutBtn" class="header-action">退出</button>
       </div>
@@ -42,7 +43,7 @@
           <div class="stat-card"><span class="stat-label">本月距离</span><span class="stat-value" id="statMonth">—</span><span class="stat-unit">米</span></div>
           <div class="stat-card"><span class="stat-label">本周距离</span><span class="stat-value" id="statWeek">—</span><span class="stat-unit">米</span></div>
         </div>
-        <div class="page-title"><h2>训练记录</h2><button id="refreshBtn" class="text-btn">刷新记录</button></div>
+        <div class="page-title"><div><h2>训练记录</h2><p id="recordSummary" class="section-sub">按时间倒序排列</p></div><button id="refreshBtn" class="text-btn">↻ 刷新记录</button></div>
         <div id="groupSeg" class="seg" aria-label="记录分组">
           <button data-group="all" class="active">全部</button><button data-group="day">日</button>
           <button data-group="week">周</button><button data-group="month">月</button><button data-group="year">年</button>
@@ -50,14 +51,16 @@
         <div id="recordsList" class="records-list"></div>
         <p class="hint">时间统一按北京时间显示。初始累计与调整计入里程，不计入训练次数。</p>
       </section>
-      <section id="page-stats" class="page-view" hidden>
+      <section id="page-stats" class="page-view stats-page" hidden>
+        <div class="page-title section-heading"><div><h2>训练统计</h2><p class="section-sub">按北京时间汇总你的训练与累计里程</p></div></div>
         <div class="card chart-card"><h2>近 12 个月</h2><canvas id="chartMonth" aria-label="月度里程柱状图" role="img"></canvas><p class="chart-note">单位：米，包含没有记录的月份。</p></div>
         <div class="card chart-card"><h2>近 12 周</h2><canvas id="chartWeek" aria-label="每周里程柱状图" role="img"></canvas><p class="chart-note">每周从周一开始。</p></div>
-        <div class="card chart-card"><h2>累计里程趋势</h2><canvas id="chartCum" aria-label="累计里程趋势图" role="img"></canvas></div>
+        <div class="card chart-card trend-card"><h2>累计里程趋势</h2><canvas id="chartCum" aria-label="累计里程趋势图" role="img"></canvas></div>
         <div class="card"><h2>按月汇总</h2><div id="tableMonth" class="table-wrap"></div></div>
         <div class="card"><h2>最近 12 周汇总</h2><div id="tableWeek" class="table-wrap"></div></div>
       </section>
-      <section id="page-data" class="page-view" hidden>
+      <section id="page-data" class="page-view data-page" hidden>
+        <div class="page-title section-heading"><div><h2>数据管理</h2><p class="section-sub">备份、迁移与整理你的记录</p></div></div>
         <div class="card">
           <h2>备份与迁移</h2>
           <button id="exportBtn" class="btn btn-primary">导出 JSON 备份</button>
@@ -72,9 +75,9 @@
     </main>
     <button id="fabAdd" class="fab" aria-label="新增记录">＋</button>
     <nav class="bottom-nav" aria-label="主要页面">
-      <button class="nav-btn active" data-tab="records">☰<span>记录</span></button>
-      <button class="nav-btn" data-tab="stats">▥<span>统计</span></button>
-      <button class="nav-btn" data-tab="data">⇅<span>数据</span></button>
+      <button class="nav-btn active" data-tab="records" aria-current="page"><span class="nav-icon" aria-hidden="true">☰</span><span>记录</span></button>
+      <button class="nav-btn" data-tab="stats"><span class="nav-icon" aria-hidden="true">▥</span><span>统计</span></button>
+      <button class="nav-btn" data-tab="data"><span class="nav-icon" aria-hidden="true">⇅</span><span>数据</span></button>
     </nav>
   </div>
 
@@ -85,6 +88,10 @@
       <select id="inpKind"><option value="training">训练</option><option value="balance">初始累计</option><option value="adjustment">里程调整</option></select>
       <label class="field-label" for="inpDistance">距离（米，最多两位小数）</label>
       <input id="inpDistance" type="number" inputmode="decimal" step="0.01" max="1000000000" min="0.01" required>
+      <div id="distancePresets" class="distance-presets" role="group" aria-label="常用训练距离">
+        <button type="button" data-distance="100">100 米</button><button type="button" data-distance="200">200 米</button>
+        <button type="button" data-distance="300">300 米</button><button type="button" data-distance="500">500 米</button>
+      </div>
       <label class="field-label" for="inpDatetime">日期时间（北京时间）</label>
       <input id="inpDatetime" type="datetime-local" step="1" required>
       <label class="field-label" for="inpNote">备注（可选）</label>
