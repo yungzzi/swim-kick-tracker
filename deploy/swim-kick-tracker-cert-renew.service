@@ -5,4 +5,4 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/opt/certbot-swim/bin/certbot renew --cert-name swim-kick-tracker-ip --quiet --deploy-hook "/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx"
+ExecStart=/opt/certbot-swim/bin/certbot renew --config-dir /etc/letsencrypt-swim --work-dir /var/lib/letsencrypt-swim --logs-dir /var/log/letsencrypt-swim --cert-name swim-kick-tracker-ip --quiet --deploy-hook "/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx"
