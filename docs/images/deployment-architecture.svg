@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="880" viewBox="0 0 1320 880">
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#168c9d"/></marker></defs>
+  <style>text{font-family:'Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif;fill:#17334f}.title{font-size:38px;font-weight:700}.sub{font-size:24px;fill:#50677d}.head{font-size:29px;font-weight:700}.body{font-size:25px}.code{font-size:24px;font-family:Consolas,'Microsoft YaHei',monospace}.line{fill:none;stroke:#168c9d;stroke-width:4;marker-end:url(#a)}</style>
+  <rect width="1320" height="880" fill="#fff"/>
+  <text class="title" x="52" y="63">部署后，请求经过哪些地方？</text>
+  <text class="sub" x="52" y="106">已有 Nginx 继续使用；应用在本机运行，SQLite 保存在独立数据目录。</text>
+  <rect x="448" y="145" width="846" height="510" rx="24" fill="#f6f9fc" stroke="#c7d9e6" stroke-width="2" stroke-dasharray="9 7"/>
+  <text class="sub" x="474" y="182">Ubuntu 24.04 · 服务器宿主机</text>
+  <rect x="52" y="220" width="280" height="135" rx="18" fill="#edf8fa" stroke="#8fcad1" stroke-width="2"/>
+  <text class="head" x="192" y="270" text-anchor="middle">手机 / PC 浏览器</text>
+  <text class="body" x="192" y="314" text-anchor="middle">登录、记录、查看统计</text>
+  <rect x="496" y="220" width="310" height="135" rx="18" fill="#e9f2fb" stroke="#a7c5e0" stroke-width="2"/>
+  <text class="head" x="651" y="270" text-anchor="middle">现有 Nginx</text>
+  <text class="body" x="651" y="314" text-anchor="middle">TLS 证书 / 反向代理</text>
+  <rect x="966" y="220" width="300" height="135" rx="18" fill="#edf8fa" stroke="#8fcad1" stroke-width="2"/>
+  <text class="head" x="1116" y="270" text-anchor="middle">Uvicorn / FastAPI</text>
+  <text class="body" x="1116" y="314" text-anchor="middle">前端页面 + API</text>
+  <path class="line" d="M348 286H476"/>
+  <text class="sub" x="414" y="397" text-anchor="middle">公网 HTTPS :8443</text>
+  <path class="line" d="M824 286H944"/>
+  <text class="code" x="1116" y="204" text-anchor="middle">127.0.0.1:18080</text>
+  <rect x="496" y="473" width="310" height="152" rx="18" fill="#fff" stroke="#a7c5e0" stroke-width="2"/>
+  <text class="head" x="651" y="521" text-anchor="middle">systemd</text>
+  <text class="body" x="651" y="565" text-anchor="middle">开机启动 / 异常重启</text>
+  <text class="body" x="651" y="603" text-anchor="middle">查看状态与日志</text>
+  <path class="line" d="M824 530H885V326H944"/>
+  <text class="sub" x="866" y="455" text-anchor="end">管理应用</text>
+  <rect x="966" y="473" width="300" height="152" rx="18" fill="#e9f2fb" stroke="#a7c5e0" stroke-width="2"/>
+  <text class="head" x="1116" y="514" text-anchor="middle">SQLite 数据库</text>
+  <text class="code" x="1116" y="548" text-anchor="middle">/var/lib/</text>
+  <text class="code" x="1116" y="579" text-anchor="middle">swim-kick-tracker/</text>
+  <text class="code" x="1116" y="610" text-anchor="middle">swim.sqlite3</text>
+  <path class="line" d="M1116 370V451"/>
+  <rect x="52" y="703" width="1214" height="91" rx="17" fill="#f0f7f9"/>
+  <text class="head" x="80" y="741">本应用的 HTTP :80 · 仅证书验证</text>
+  <text class="code" x="80" y="777">ACME 挑战请求 → Nginx → /var/lib/swim-acme</text>
+  <text class="sub" x="52" y="844">本方案用独立 HTTPS 端口保留原站点；应用端口无需在公网开放。</text>
+</svg>

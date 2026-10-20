@@ -1,7 +1,7 @@
 # Add ONLY to the inspected HTTP server block that receives Host: YOUR_PUBLIC_IP.
 # The existing site's other locations stay in place.
 location ^~ /.well-known/acme-challenge/ {
-    root /var/lib/letsencrypt;
+    root /var/lib/swim-acme;
     default_type text/plain;
     try_files $uri =404;
 }

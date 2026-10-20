@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="870" viewBox="0 0 1320 870">
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#168c9d"/></marker></defs>
+  <style>text{font-family:'Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif;fill:#17334f}.title{font-size:38px;font-weight:700}.sub{font-size:24px;fill:#50677d}.head{font-size:29px;font-weight:700}.body{font-size:25px}.code{font-size:24px;font-family:Consolas,'Microsoft YaHei',monospace}.line{fill:none;stroke:#168c9d;stroke-width:4;marker-end:url(#a)}</style>
+  <rect width="1320" height="870" fill="#fff"/>
+  <text class="title" x="52" y="64">代码、训练数据、备份分别保存</text>
+  <text class="sub" x="52" y="109">代码可以重新获取；自己的记录需要通过导出、备份和恢复来保护。</text>
+  <text class="head" x="220" y="198" text-anchor="middle">代码发布</text>
+  <text class="head" x="660" y="198" text-anchor="middle">业务数据迁移</text>
+  <text class="head" x="1100" y="198" text-anchor="middle">备份与恢复</text>
+  <rect x="480" y="235" width="360" height="116" rx="18" fill="#edf8fa" stroke="#8fcad1" stroke-width="2"/>
+  <text class="head" x="660" y="280" text-anchor="middle">本机最新 JSON 导出</text>
+  <text class="body" x="660" y="323" text-anchor="middle">包含近期补录和修改</text>
+  <path class="line" d="M660 368V442"/>
+  <text class="sub" x="679" y="408">整体替换，先备份</text>
+  <rect x="52" y="463" width="336" height="177" rx="18" fill="#e9f2fb" stroke="#a7c5e0" stroke-width="2"/>
+  <text class="head" x="220" y="507" text-anchor="middle">Git / 代码发布包</text>
+  <text class="body" x="220" y="550" text-anchor="middle">仅代码、依赖与文档</text>
+  <text class="body" x="220" y="592" text-anchor="middle">不包含账号与数据库</text>
+  <rect x="480" y="463" width="360" height="177" rx="18" fill="#edf8fa" stroke="#8fcad1" stroke-width="2"/>
+  <text class="head" x="660" y="506" text-anchor="middle">正式 SQLite 数据库</text>
+  <text class="code" x="660" y="548" text-anchor="middle">/var/lib/</text>
+  <text class="code" x="660" y="582" text-anchor="middle">swim-kick-tracker/</text>
+  <text class="code" x="660" y="616" text-anchor="middle">swim.sqlite3</text>
+  <path class="line" d="M857 550H908"/>
+  <rect x="932" y="463" width="336" height="177" rx="18" fill="#e9f2fb" stroke="#a7c5e0" stroke-width="2"/>
+  <text class="head" x="1100" y="507" text-anchor="middle">SQLite 一致性快照</text>
+  <text class="body" x="1100" y="550" text-anchor="middle">使用应用的备份命令</text>
+  <text class="body" x="1100" y="592" text-anchor="middle">保留多个时间点</text>
+  <path class="line" d="M1100 657V713"/>
+  <rect x="932" y="734" width="336" height="99" rx="18" fill="#edf8fa" stroke="#8fcad1" stroke-width="2"/>
+  <text class="head" x="1100" y="774" text-anchor="middle">服务器外副本</text>
+  <text class="body" x="1100" y="812" text-anchor="middle">下载到自己的电脑</text>
+  <rect x="52" y="734" width="788" height="99" rx="18" fill="#f0f7f9"/>
+  <text class="head" x="80" y="776">更新代码 ≠ 回滚数据</text>
+  <text class="sub" x="80" y="814">数据目录独立保留；恢复前核对版本与记录。</text>
+</svg>

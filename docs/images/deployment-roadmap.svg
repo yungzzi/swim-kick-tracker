@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="810" viewBox="0 0 1320 810">
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#168c9d"/></marker></defs>
+  <style>text{font-family:'Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif;fill:#17334f}.title{font-size:38px;font-weight:700}.sub{font-size:24px;fill:#50677d}.head{font-size:30px;font-weight:700}.body{font-size:25px}.num{font-size:29px;font-weight:700;fill:white}.line{fill:none;stroke:#168c9d;stroke-width:4;marker-end:url(#a)}</style>
+  <rect width="1320" height="810" fill="#fff"/>
+  <text class="title" x="52" y="64">首次部署的六个阶段</text>
+  <text class="sub" x="52" y="109">按编号依次完成；每一阶段都先检查结果，再进入下一阶段。</text>
+  <rect x="52" y="177" width="360" height="198" rx="22" fill="#edf8fa" stroke="#8fcad1" stroke-width="2"/>
+  <circle cx="99" cy="222" r="24" fill="#168c9d"/><text class="num" x="99" y="233" text-anchor="middle">1</text>
+  <text class="head" x="140" y="233">本机准备</text>
+  <text class="body" x="82" y="292">导出当前最新 JSON</text>
+  <text class="body" x="82" y="335">生成代码发布包</text>
+  <rect x="480" y="177" width="360" height="198" rx="22" fill="#e9f2fb" stroke="#a7c5e0" stroke-width="2"/>
+  <circle cx="527" cy="222" r="24" fill="#168c9d"/><text class="num" x="527" y="233" text-anchor="middle">2</text>
+  <text class="head" x="568" y="233">检查服务器</text>
+  <text class="body" x="510" y="292">SSH 检查原网站与端口</text>
+  <text class="body" x="510" y="335">备份 Nginx 现有配置</text>
+  <rect x="908" y="177" width="360" height="198" rx="22" fill="#edf8fa" stroke="#8fcad1" stroke-width="2"/>
+  <circle cx="955" cy="222" r="24" fill="#168c9d"/><text class="num" x="955" y="233" text-anchor="middle">3</text>
+  <text class="head" x="996" y="233">安装应用</text>
+  <text class="body" x="938" y="292">独立账号 / Python .venv</text>
+  <text class="body" x="938" y="335">systemd 托管进程</text>
+  <path class="line" d="M427 276H463"/><path class="line" d="M855 276H891"/>
+  <path class="line" d="M1088 393V467"/>
+  <rect x="908" y="488" width="360" height="198" rx="22" fill="#e9f2fb" stroke="#a7c5e0" stroke-width="2"/>
+  <circle cx="955" cy="533" r="24" fill="#168c9d"/><text class="num" x="955" y="544" text-anchor="middle">4</text>
+  <text class="head" x="996" y="544">配置公网入口</text>
+  <text class="body" x="938" y="603">IP 证书 + Nginx HTTPS</text>
+  <text class="body" x="938" y="646">验证新入口和原网站</text>
+  <rect x="480" y="488" width="360" height="198" rx="22" fill="#edf8fa" stroke="#8fcad1" stroke-width="2"/>
+  <circle cx="527" cy="533" r="24" fill="#168c9d"/><text class="num" x="527" y="544" text-anchor="middle">5</text>
+  <text class="head" x="568" y="544">迁移与验收</text>
+  <text class="body" x="510" y="603">导入最新 JSON，核对记录</text>
+  <text class="body" x="510" y="646">手机登录、操作和刷新</text>
+  <rect x="52" y="488" width="360" height="198" rx="22" fill="#e9f2fb" stroke="#a7c5e0" stroke-width="2"/>
+  <circle cx="99" cy="533" r="24" fill="#168c9d"/><text class="num" x="99" y="544" text-anchor="middle">6</text>
+  <text class="head" x="140" y="544">运维与恢复</text>
+  <text class="body" x="82" y="603">证书自动续期 / 定时备份</text>
+  <text class="body" x="82" y="646">服务器外副本 / 恢复演练</text>
+  <path class="line" d="M891 587H855"/><path class="line" d="M463 587H427"/>
+  <text class="sub" x="52" y="760">部署完成后，再把已验证的流程作为后续更新、排错和学习的依据。</text>
+</svg>
