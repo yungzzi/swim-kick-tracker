@@ -105,12 +105,16 @@ def state(connection, mode="all"):
 
 def import_document(document):
     if isinstance(document.get("records"), list):
+        if document.get("version", 1) not in (1, 2):
+            raise ValueError("备份版本暂不支持，请使用当前或旧版备份")
         source = document["records"]
         source_name = "网页版 JSON"
     elif isinstance(document.get("logs"), list):
         source_name = "旧命令行 JSON"
         source = []
         for index, log in enumerate(document["logs"]):
+            if not isinstance(log, dict):
+                raise ValueError(f"第 {index + 1} 条日志不是对象")
             operation = str(log.get("operation", ""))
             initial = operation == "首次设置初始距离"
             kind = "balance" if initial else (
