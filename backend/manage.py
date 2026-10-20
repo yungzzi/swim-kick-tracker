@@ -4,11 +4,13 @@ import getpass
 import os
 import re
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from .auth import PASSWORDS
 from .config import Settings
 from .database import Database
+from .service import distance
 
 
 def set_owner(database, username, password, reset=False):
@@ -67,7 +69,8 @@ def main():
         commands.add_parser(name).add_argument("username")
     commands.add_parser("backup").add_argument("--keep", type=int, default=30,
                                                help="保留最近 N 份定时/手动备份（至少 1）")
-    commands.add_parser("check")
+    commands.add_parser("check").add_argument("--database", type=Path,
+                                             help="只读检查指定数据库，例如恢复演练生成的新文件")
     restore = commands.add_parser("restore")
     restore.add_argument("source")
     restore.add_argument("target")
@@ -77,6 +80,21 @@ def main():
             print("已恢复到新数据库，并撤销所有登录会话：", restore_to(args.source, args.target))
             return
         database = Database(Settings.from_env())
+        if args.command == "check":
+            target = (args.database or database.settings.database).resolve()
+            if not target.is_file():
+                raise ValueError("待检查数据库不存在；未创建新数据库")
+            with closing(sqlite3.connect(target.as_uri() + "?mode=ro", uri=True)) as connection:
+                print("integrity:", connection.execute("PRAGMA integrity_check").fetchone()[0])
+                count, total, latest = connection.execute(
+                    "SELECT COUNT(*),COALESCE(SUM(distance_cm),0),MAX(datetime) FROM records").fetchone()
+                print("records:", count)
+                print("total_distance:", distance(total))
+                print("last_record:", latest)
+                print("revision:", connection.execute("SELECT revision FROM metadata").fetchone()[0])
+            return
+        if args.command != "create-user" and not database.settings.database.is_file():
+            raise ValueError("数据库不存在；请核对 SWIM_DATA_DIR，未创建新数据库")
         database.initialize()
         if args.command in ("create-user", "reset-password"):
             password = getpass.getpass("设置密码（至少 12 位，不回显）：")
@@ -92,11 +110,6 @@ def main():
                              key=lambda item: item.name, reverse=True)
             for old in backups[args.keep:]:
                 old.unlink()
-        else:
-            with database.transaction() as connection:
-                print("integrity:", connection.execute("PRAGMA integrity_check").fetchone()[0])
-                print("records:", connection.execute("SELECT COUNT(*) FROM records").fetchone()[0])
-                print("revision:", connection.execute("SELECT revision FROM metadata").fetchone()[0])
     except (ValueError, sqlite3.Error) as error:
         parser.exit(1, str(error) + "\n")
 

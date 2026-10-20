@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew only the Swim Kick Tracker IP certificate
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/certbot-swim/bin/certbot renew --cert-name swim-kick-tracker-ip --quiet --deploy-hook "/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx"

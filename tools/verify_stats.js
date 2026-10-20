@@ -94,13 +94,17 @@ t('累计趋势：起点 2600，终点 6450，共 14 点', function () {
   assert.strictEqual(c.length, 14);
 });
 
-t('周汇总：固定 12 周，包含 07-06 起始一周（200 米 / 1 次）', function () {
-  const ws = A.weeklySummary(records, 12);
+t('周汇总：固定 12 周，包含当前周（不依赖历史测试日期）', function () {
+  const today = A.formatDateTimeLocal(new Date());
+  const sample = [{ id: 'today', datetime: today, distance: 123.45 }];
+  const ws = A.weeklySummary(sample, 12);
   assert.strictEqual(ws.length, 12);
-  const target = ws.find(function (x) { return x.range.indexOf('2026-07-06') === 0; });
-  assert.ok(target, '应包含 2026-07-06 起始的一周');
+  const target = ws[ws.length - 1];
+  const current = A.isoWeekOf(new Date());
+  assert.strictEqual(target.key, current.year + '-W' + String(current.week).padStart(2, '0'));
   assert.strictEqual(target.count, 1);
-  assert.strictEqual(target.total, 200);
+  assert.strictEqual(target.total, 123.45);
+  assert.ok(ws.slice(0, -1).every(function (x) { return x.total === 0 && x.count === 0; }));
 });
 
 t('编辑后统计自动重算，撤销后恢复', function () {
