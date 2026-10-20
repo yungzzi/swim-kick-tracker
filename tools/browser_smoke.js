@@ -61,7 +61,7 @@ async function main() {
   const port = await freePort(), url = 'http://127.0.0.1:' + port;
   const password = randomBytes(24).toString('hex');
   const python = process.env.SWIM_PYTHON || path.join(ROOT, process.platform === 'win32' ?
-    '.venv-server/Scripts/python.exe' : '.venv-server/bin/python');
+    '.venv/Scripts/python.exe' : '.venv/bin/python');
   const environment = { ...process.env, SWIM_DATA_DIR: path.join(temporary, 'data'), SWIM_PUBLIC_URL: url,
     SWIM_TEST_PORT: String(port), SWIM_TEST_PASSWORD: password, SWIM_BROWSER_TEST: '1', PYTHONIOENCODING: 'utf-8' };
   const launch = () => spawn(python, ['-m', 'tests.browser_server'], { cwd: ROOT, env: environment,

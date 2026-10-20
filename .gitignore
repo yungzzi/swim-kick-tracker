@@ -1,6 +1,5 @@
 # 本机运行数据与配置
 /data/
-/.venv-server/
 /.venv/
 .env
 .env.*
