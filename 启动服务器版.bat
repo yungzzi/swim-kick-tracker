@@ -7,7 +7,7 @@ if not exist ".venv\Scripts\python.exe" (
   pause
   exit /b 1
 )
-".venv\Scripts\python.exe" tools\run_local.py
+".venv\Scripts\python.exe" tools\run_local.py %*
 if errorlevel 1 (
   echo 启动失败，请查看上方错误。端口占用时可按 README 更换端口。
   pause
