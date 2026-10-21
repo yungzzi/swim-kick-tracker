@@ -16,7 +16,7 @@
   <text class="head" x="1116" y="270" text-anchor="middle">Uvicorn / FastAPI</text>
   <text class="body" x="1116" y="314" text-anchor="middle">前端页面 + API</text>
   <path class="line" d="M348 286H476"/>
-  <text class="sub" x="414" y="397" text-anchor="middle">公网 HTTPS :8443</text>
+  <text class="sub" x="414" y="397" text-anchor="middle">公网 HTTPS :443</text>
   <path class="line" d="M824 286H944"/>
   <text class="code" x="1116" y="204" text-anchor="middle">127.0.0.1:18080</text>
   <rect x="496" y="473" width="310" height="152" rx="18" fill="#fff" stroke="#a7c5e0" stroke-width="2"/>
@@ -32,7 +32,7 @@
   <text class="code" x="1116" y="610" text-anchor="middle">swim.sqlite3</text>
   <path class="line" d="M1116 370V451"/>
   <rect x="52" y="703" width="1214" height="91" rx="17" fill="#f0f7f9"/>
-  <text class="head" x="80" y="741">本应用的 HTTP :80 · 仅证书验证</text>
+  <text class="head" x="80" y="741">HTTP :80 · 原站点 + ACME 验证</text>
   <text class="code" x="80" y="777">ACME 挑战请求 → Nginx → /var/lib/swim-acme</text>
-  <text class="sub" x="52" y="844">本方案用独立 HTTPS 端口保留原站点；应用端口无需在公网开放。</text>
+  <text class="sub" x="52" y="844">原 HTTP 站点保留在 80；本应用 HTTPS 使用 443，内部端口不对公网开放。</text>
 </svg>
