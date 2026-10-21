@@ -1,7 +1,7 @@
 # Add as a separate site after inspecting nginx -T. Replace YOUR_PUBLIC_IP.
-# This example uses 8443 to avoid taking over an existing site's 443 listener.
+# Use the standard HTTPS port after confirming no conflicting HTTPS site exists.
 server {
-    listen 8443 ssl;
+    listen 443 ssl;
     server_name YOUR_PUBLIC_IP;
 
     ssl_certificate /etc/letsencrypt-swim/live/swim-kick-tracker-ip/fullchain.pem;
