@@ -1,6 +1,7 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
+  const appBase = new URL('./', document.baseURI);
   const state = { csrf: null, data: null, group: 'all', tab: 'records', busy: false,
     editId: null, formRevision: 0, confirm: null, pending: null, loadSerial: 0,
     refreshQueued: false, resumeForm: false };
@@ -52,7 +53,7 @@
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     if (state.csrf) headers['X-CSRF-Token'] = state.csrf;
     try {
-      const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store',
+      const response = await fetch(new URL(path.replace(/^\//, ''), appBase), { credentials: 'same-origin', cache: 'no-store',
         ...options, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: controller.signal });
       let result;

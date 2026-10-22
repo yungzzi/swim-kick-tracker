@@ -58,11 +58,14 @@ async function login(page, url, password) {
 async function main() {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'swim-server-e2e-'));
   const screenshots = path.join(ROOT, 'test-results'); fs.mkdirSync(screenshots, { recursive: true });
-  const port = await freePort(), url = 'http://127.0.0.1:' + port;
+  const port = await freePort(), origin = 'http://127.0.0.1:' + port;
+  const basePath = process.env.SWIM_TEST_BASE_PATH || '';
+  const url = origin + basePath;
   const password = randomBytes(24).toString('hex');
   const python = process.env.SWIM_PYTHON || path.join(ROOT, process.platform === 'win32' ?
     '.venv/Scripts/python.exe' : '.venv/bin/python');
-  const environment = { ...process.env, SWIM_DATA_DIR: path.join(temporary, 'data'), SWIM_PUBLIC_URL: url,
+  const environment = { ...process.env, SWIM_DATA_DIR: path.join(temporary, 'data'), SWIM_PUBLIC_URL: origin,
+    SWIM_BASE_PATH: basePath,
     SWIM_TEST_PORT: String(port), SWIM_TEST_PASSWORD: password, SWIM_BROWSER_TEST: '1', PYTHONIOENCODING: 'utf-8' };
   const launch = () => spawn(python, ['-m', 'tests.browser_server'], { cwd: ROOT, env: environment,
     stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true });
@@ -128,7 +131,7 @@ async function main() {
     const session = await (await otherContext.request.get(url + '/api/session')).json();
     const before = await (await otherContext.request.get(url + '/api/state')).json();
     const changed = await otherContext.request.post(url + '/api/records', { headers: {
-      Origin: url, 'X-CSRF-Token': session.csrf_token }, data: { revision: before.revision,
+      Origin: origin, 'X-CSRF-Token': session.csrf_token }, data: { revision: before.revision,
       request_id: randomUUID(), record: { distance: '50', datetime: '2026-10-21T10:00:00' } } });
     check(changed.status() === 201, 'other device writes successfully');
     await page.click('#formSave'); await page.waitForFunction(() => document.getElementById('formError').textContent.includes('其他页面'));
@@ -161,7 +164,7 @@ async function main() {
 
     await page.click('#fabAdd'); await page.fill('#inpDistance', '1');
     const activeSession = await (await context.request.get(url + '/api/session')).json();
-    await context.request.post(url + '/api/logout', { headers: { Origin: url,
+    await context.request.post(url + '/api/logout', { headers: { Origin: origin,
       'X-CSRF-Token': activeSession.csrf_token }, data: {} });
     await page.click('#formSave'); await page.locator('#loginView').waitFor({ state: 'visible' });
     check(await page.inputValue('#inpDistance') === '1', 'expired session preserves unsubmitted draft');
