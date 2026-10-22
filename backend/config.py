@@ -1,4 +1,5 @@
 import os
+import re
 from ipaddress import IPv4Address, IPv4Network
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +23,7 @@ class Settings:
     public_url: str = "http://127.0.0.1:8000"
     session_days: int = 30
     allow_lan_http: bool = False
+    base_path: str = ""
 
     def __post_init__(self):
         url = urlsplit(self.public_url)
@@ -34,6 +36,8 @@ class Settings:
                 raise ValueError("HTTP 默认仅允许本机；局域网试用需显式启用并指定私有 IPv4，公网必须 HTTPS")
         if not 1 <= self.session_days <= 90:
             raise ValueError("SWIM_SESSION_DAYS 必须在 1 到 90 之间")
+        if self.base_path and not re.fullmatch(r"(?:/[A-Za-z0-9_-]+)+", self.base_path):
+            raise ValueError("SWIM_BASE_PATH 应为空或 /swim-kick-tracker 这样的路径，不含末尾斜杠")
 
     @property
     def database(self):
@@ -54,4 +58,5 @@ class Settings:
             os.environ.get("SWIM_PUBLIC_URL", "http://127.0.0.1:8000"),
             int(os.environ.get("SWIM_SESSION_DAYS", "30")),
             os.environ.get("SWIM_ALLOW_LAN_HTTP", "0") == "1",
+            os.environ.get("SWIM_BASE_PATH", ""),
         )

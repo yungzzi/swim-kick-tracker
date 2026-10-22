@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -31,6 +31,7 @@ def create_app(settings=None):
     app = FastAPI(title="Swim Kick Tracker", version="3.0.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.database = settings, database
+    router = APIRouter(prefix=settings.base_path)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[urlsplit(settings.public_url).hostname])
     app.add_middleware(SecurityMiddleware, settings=settings)
 
@@ -59,13 +60,13 @@ def create_app(settings=None):
     def session(request: Request):
         return auth.require_session(request)
 
-    @app.get("/api/health")
+    @router.get("/api/health")
     def health():
         with database.transaction() as connection:
             connection.execute("SELECT revision FROM metadata WHERE id=1").fetchone()
         return {"status": "ok", "version": "3.0.0"}
 
-    @app.post("/api/login")
+    @router.post("/api/login")
     def login(credentials: Credentials, request: Request, response: Response):
         token, details = auth.login(database, credentials.username, credentials.password,
                                    request.client.host if request.client else "unknown")
@@ -73,11 +74,11 @@ def create_app(settings=None):
                             httponly=True, secure=settings.secure, samesite="strict", path="/")
         return details
 
-    @app.get("/api/session")
+    @router.get("/api/session")
     def current_session(current=Depends(session)):
         return {key: current[key] for key in ("username", "csrf_token", "expires_at")}
 
-    @app.post("/api/logout")
+    @router.post("/api/logout")
     def logout(response: Response, current=Depends(session)):
         with database.transaction(write=True) as connection:
             connection.execute("DELETE FROM sessions WHERE token_hash=?", (current["token_hash"],))
@@ -85,37 +86,37 @@ def create_app(settings=None):
                                samesite="strict", path="/")
         return {"ok": True}
 
-    @app.get("/api/state")
+    @router.get("/api/state")
     def get_state(group_by: Literal["all", "day", "week", "month", "year"] = "all",
                   current=Depends(session)):
         with database.transaction() as connection:
             return service.state(connection, group_by)
 
-    @app.post("/api/records", status_code=201)
+    @router.post("/api/records", status_code=201)
     def add_record(body: RecordMutation, current=Depends(session)):
         if "id" not in body.record.model_fields_set:
             body.record.id = body.request_id
         return service.mutate(database, body, "新增记录", body.record.stored())
 
-    @app.put("/api/records/{record_id}")
+    @router.put("/api/records/{record_id}")
     def edit_record(record_id: str, body: RecordMutation, current=Depends(session)):
         body.record.id = record_id
         return service.mutate(database, body, "编辑记录", body.record.stored(), record_id)
 
-    @app.delete("/api/records/{record_id}")
+    @router.delete("/api/records/{record_id}")
     def delete_record(record_id: str, body: Mutation, current=Depends(session)):
         return service.mutate(database, body, "删除记录", record_id=record_id)
 
-    @app.post("/api/clear")
+    @router.post("/api/clear")
     def clear(body: ClearMutation, current=Depends(session)):
         database.backup("before-clear")
         return service.mutate(database, body, "清空记录")
 
-    @app.post("/api/undo")
+    @router.post("/api/undo")
     def undo(body: Mutation, current=Depends(session)):
         return service.mutate(database, body, "撤销")
 
-    @app.post("/api/import/preview")
+    @router.post("/api/import/preview")
     def preview(body: ImportPreview, current=Depends(session)):
         try:
             _, details = service.import_document(body.document)
@@ -126,7 +127,7 @@ def create_app(settings=None):
             details["current"] = service.totals(read_records(connection))
         return details
 
-    @app.post("/api/import")
+    @router.post("/api/import")
     def import_records(body: ImportCommit, current=Depends(session)):
         try:
             records, details = service.import_document(body.document)
@@ -137,7 +138,7 @@ def create_app(settings=None):
         database.backup("before-import")
         return service.mutate(database, body, "导入数据", records)
 
-    @app.get("/api/export")
+    @router.get("/api/export")
     def export(current=Depends(session)):
         with database.transaction() as connection:
             payload = {"app": "swim_kick_counter", "version": 2, "timezone": "Asia/Shanghai",
@@ -147,12 +148,13 @@ def create_app(settings=None):
         return Response(json.dumps(payload, ensure_ascii=False, indent=2), media_type="application/json",
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
-    @app.get("/")
+    @router.get("/")
     def index():
         return FileResponse(ROOT / "frontend" / "index.html")
 
+    app.include_router(router)
     if (ROOT / "frontend" / "assets").exists():
-        app.mount("/assets", StaticFiles(directory=ROOT / "frontend" / "assets"), name="assets")
+        app.mount(settings.base_path + "/assets", StaticFiles(directory=ROOT / "frontend" / "assets"), name="assets")
     return app
 
 

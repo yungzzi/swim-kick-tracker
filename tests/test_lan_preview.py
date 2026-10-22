@@ -41,6 +41,7 @@ def test_launcher_selects_only_explicit_interface(tmp_path, monkeypatch, lan_ip)
     monkeypatch.setattr(run_local, "ROOT", tmp_path)
     monkeypatch.setenv("SWIM_ALLOW_LAN_HTTP", "1")
     monkeypatch.setenv("SWIM_PUBLIC_URL", "http://10.1.2.3:9000")
+    monkeypatch.setenv("SWIM_BASE_PATH", "/leftover-production-path")
     arguments = ["run_local.py", "--port", "8001"]
     if lan_ip:
         arguments += ["--lan-ip", lan_ip]
@@ -50,6 +51,7 @@ def test_launcher_selects_only_explicit_interface(tmp_path, monkeypatch, lan_ip)
     assert observed["host"] == (lan_ip or "127.0.0.1")
     assert observed["app"].state.settings.allow_lan_http == bool(lan_ip)
     assert observed["app"].state.settings.public_url == f"http://{lan_ip or '127.0.0.1'}:8001"
+    assert observed["app"].state.settings.base_path == ""
 
 
 def test_lan_login_write_and_origin_guards(tmp_path):

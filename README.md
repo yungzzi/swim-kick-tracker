@@ -6,7 +6,8 @@
 
 ## 当前状态
 
-- 本地开发版已实现；云服务器部署尚未执行。
+- 本地开发版与服务器部署版本已实现；服务器实际验收与数据迁移状态见[验证记录](docs/验证记录.md)。
+- 支持应用子路径：生产入口使用 `/swim-kick-tracker/`，HTTPS 根路径可以继续提供原静态网站；本机默认仍使用根路径。
 - 单账号，由管理命令创建；没有开放注册。
 - SQLite 是业务数据来源，浏览器不再保存一份独立的训练数据库。
 - 同一地址响应式适配两端：手机使用卡片、底部导航和录入弹层；宽屏使用侧边导航、记录表格与并排图表。支持常用训练距离一键填入，改变窗口宽度会保留当前未提交表单。
@@ -24,6 +25,8 @@ python -m venv .venv
 ```
 
 已有开发环境时，也可双击 `启动服务器版.bat`。
+
+需要预览生产的子路径布局时，运行 `.\.venv\Scripts\python.exe tools\run_local.py --base-path /swim-kick-tracker`，然后打开 `http://127.0.0.1:8000/swim-kick-tracker/`。应用来源 `SWIM_PUBLIC_URL` 与路径前缀 `SWIM_BASE_PATH` 独立配置；前者不包含路径。修改前缀不改变数据库目录和账号。
 
 访问终端显示的 `http://127.0.0.1:8000`。首次本地启动会生成一个仅供本机使用的账号，登录信息在 **`data/local-login.txt`**，不会写入 Git 或发布包。它不是服务器部署账号。
 
@@ -70,6 +73,8 @@ HTTP 仅供自己的热点或可信局域网临时试用。手机使用真实账
 .\.venv\Scripts\python.exe -m pytest -q
 node tools\browser_smoke.js
 ```
+
+子路径浏览器回归：在 PowerShell 设置 `$env:SWIM_TEST_BASE_PATH='/swim-kick-tracker'` 后运行同一脚本，完成后用 `Remove-Item Env:SWIM_TEST_BASE_PATH` 清除该测试变量。
 
 浏览器测试需要 Node.js、Chrome/Edge 和 `playwright-core`。脚本优先使用已安装模块，并兼容 Codex 自带的测试运行时；其他环境可设置 `PLAYWRIGHT_MODULE` 和 `BROWSER_EXECUTABLE`。它自行启动本机临时服务，使用独立临时数据库，结束后关闭，不读写个人 `data/`。
 

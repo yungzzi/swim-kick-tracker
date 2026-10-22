@@ -51,7 +51,7 @@ def test_session_cookie_is_not_stored_verbatim(logged):
 def test_source_files_and_assets_are_served_without_external_scripts(logged):
     response = logged.get("/")
     assert response.status_code == 200
-    assert '<script src="/assets/app.js" defer>' in response.text
+    assert '<script src="./assets/app.js" defer>' in response.text
     assert "seed_data" not in response.text and "<style>" not in response.text
     css = logged.get("/assets/app.css")
     assert css.status_code == 200

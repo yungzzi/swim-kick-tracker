@@ -33,7 +33,7 @@ class SecurityMiddleware:
         async def reject(status, detail):
             await JSONResponse({"detail": detail}, status_code=status)(scope, receive, secure_send)
 
-        if scope["path"].startswith("/api/") and scope["method"] not in ("GET", "HEAD", "OPTIONS"):
+        if scope["path"].startswith(self.settings.base_path + "/api/") and scope["method"] not in ("GET", "HEAD", "OPTIONS"):
             headers = dict(scope["headers"])
             if headers.get(b"origin", b"").decode("latin-1") != self.settings.public_url:
                 return await reject(403, "请求来源不允许")
