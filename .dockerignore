@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!requirements.txt
+!requirements.lock
+!backend/
+!backend/**
+!frontend/
+!frontend/**
+!deploy/
+!deploy/container_start.py
+**/__pycache__/
+**/*.pyc
