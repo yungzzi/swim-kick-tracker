@@ -1,0 +1,10 @@
+[Unit]
+Description=Consistent SQLite backup using the Swim Kick Tracker Docker image
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/swim-kick-tracker-docker
+ExecStart=/usr/bin/docker compose --project-name swim-kick-tracker --env-file /etc/swim-kick-tracker.docker.env run --rm --no-deps --pull never -T tracker python -m backend.manage backup --keep 30
+TimeoutStartSec=5min

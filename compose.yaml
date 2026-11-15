@@ -1,0 +1,38 @@
+services:
+  tracker:
+    image: ${SWIM_IMAGE:?Set SWIM_IMAGE to the tested image tag or digest}
+    user: "${SWIM_UID:?Set the database owner's numeric UID}:${SWIM_GID:?Set the database owner's numeric GID}"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    mem_limit: 768m
+    pids_limit: 64
+    environment:
+      SWIM_DATA_DIR: /var/lib/swim-kick-tracker
+      SWIM_PUBLIC_URL: ${SWIM_PUBLIC_URL:?Set the public origin}
+      SWIM_BASE_PATH: ${SWIM_BASE_PATH:-/swim-kick-tracker}
+      SWIM_SESSION_DAYS: ${SWIM_SESSION_DAYS:-30}
+      SWIM_TRUSTED_PROXY: ${SWIM_TRUSTED_PROXY:-127.0.0.1}
+    ports:
+      - "127.0.0.1:${SWIM_HOST_PORT:-18080}:8000"
+    volumes:
+      - type: bind
+        source: ${SWIM_HOST_DATA:?Set the absolute host data directory}
+        target: /var/lib/swim-kick-tracker
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "/app/container_start.py", "health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
